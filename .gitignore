@@ -17,3 +17,10 @@ android/local.properties
 *.jks
 *.keystore
 keystore.properties
+
+# Linux build output
+linux/target/
+linux/flatpak/build-dir/
+linux/flatpak/repo/
+linux/flatpak/.flatpak-builder/
+linux/flatpak/*.flatpak

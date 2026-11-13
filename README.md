@@ -1,6 +1,6 @@
 # Disk Scout
 
-Disk Scout is a small, read-only app for finding large files and folders on your Mac. It comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). Nothing is uploaded, and neither version can delete or modify files. An Android version is in [`android/`](android/).
+Disk Scout is a small, read-only app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/) and an Android version in [`android/`](android/). Nothing is uploaded, and no version can delete or modify files.
 
 ## Run it
 
@@ -16,6 +16,16 @@ The app is signed ad hoc, not with a developer certificate. macOS may ask for ac
 
 Extras in the native app: a sidebar with mounted volumes, Finder icons, a Modified column, right-click **Show in Finder**, **Copy Path** and **Calculate Size**, double-click to open files, and Go/Sizes menus with shortcuts (`⌘[` `⌘]` back/forward, `⌘↑` enclosing folder, `⌘K` calculate, `⇧⌘K` recalculate everything). Sizes use decimal units, as Finder does.
 
+### Native Linux app
+
+```sh
+linux/install.sh
+```
+
+This builds the GTK 4 / libadwaita app in [`linux/`](linux/) and installs it for your user under `~/.local`, so **Disk Scout** appears in the GNOME app grid. It needs Rust and the GTK 4 and libadwaita development packages; [`linux/README.md`](linux/README.md) has the one-line `dnf` and `apt` commands, the Flatpak build for other distros, and `linux/uninstall.sh`. No administrator access is needed, and the app never asks for it: folders that belong to other users or the system are counted as unreadable.
+
+The Linux app has the same features as the Mac app, with **Show in Files** instead of Show in Finder, the Go and Sizes items in the main menu (**☰**), and Ctrl in place of ⌘ (`Alt+←` `Alt+→` back/forward, `Alt+↑` enclosing folder, `Ctrl+K` calculate, `Ctrl+Shift+K` recalculate everything, `Ctrl+?` for all shortcuts). Remembered sizes are kept in `~/.cache/diskscout/sizes.json`, in the same format as the Mac app's.
+
 ### Web version
 
 The original browser version still works and shares the same remembered sizes:
@@ -28,7 +38,7 @@ It opens at <http://127.0.0.1:8765>. Press `Ctrl+C` to stop it. Options: `--port
 
 ## Use it
 
-- Start in **Home**, or jump to **Computer** or a volume (the sidebar in the Mac app, **Go to…** on the web).
+- Start in **Home**, or jump to **Computer** or a volume (the sidebar in the Mac and Linux apps, **Go to…** on the web).
 - Click a folder to open it. Back and forward work as in Finder. `⌘↑` goes up one folder.
 - **Auto-calculate** works out folder sizes as soon as you open a folder that hasn't been calculated. Turn it off to calculate only when you select **Calculate folder sizes**.
 - **Depth** sets how many levels of subfolders to remember from one calculation. With depth 3, calculating Home also gives you the sizes inside `Library`, `Library/Containers` and `Library/Containers/*` straight away.
@@ -41,5 +51,10 @@ It opens at <http://127.0.0.1:8765>. Press `Ctrl+C` to stop it. Options: `--port
 - Symbolic links aren't followed, and hard-linked files are counted once.
 - Scans stay on one volume, and skip `/System/Volumes/Data`, which macOS already shows through `/Users`, `/Applications` and the other firmlinked folders. Calculating **Computer** therefore doesn't count your data twice.
 - macOS may deny access to some protected folders; those are counted in the scan's unreadable-item total.
+- **On Linux**, scans stay on one filesystem but do cross into its other mounts, so **Computer** includes `/home` when it's a btrfs subvolume of the same disk (as on Fedora). Virtual filesystems such as `/proc`, `/sys` and `/tmp` show as **Not on disk**, other partitions and drives (such as `/boot`) as **Other drive**, and bind mounts as **Shown twice**; none of these are counted. Symbolic links aren't followed, but each link's own space is counted, as `du` does. Totals match `du`; on btrfs, compressed and reflinked files count at their uncompressed size, and snapshots inside a scanned folder are counted in full.
 
 The web version's server binds only to `127.0.0.1`, rejects requests from other websites, and uses Python's standard library; no packages or administrator access are required. If macOS asks for access to a protected location, grant it only if you want to inspect that location.
+
+## Changes across versions
+
+Every bug fix, feature and change is logged in [PLATFORM_LOG.md](PLATFORM_LOG.md), in the same commit as the code, so that it reaches every version it applies to. Before working on a version, read its open entries. When you change one version, mark the others `?`, then check each against that version's code: `todo`, ✓ with the commit subject, or `n/a` with the reason. Many changes are unique to one platform, so don't assume either way.

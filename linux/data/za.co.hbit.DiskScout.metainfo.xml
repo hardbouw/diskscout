@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>za.co.hbit.DiskScout</id>
+  <name>Disk Scout</name>
+  <summary>Find the large files and folders using your disk space</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <launchable type="desktop-id">za.co.hbit.DiskScout.desktop</launchable>
+  <description>
+    <p>
+      Disk Scout is a small, read-only browser for finding large files and folders.
+      It calculates folder sizes in the background and remembers them between launches.
+      It never deletes, moves or uploads anything.
+    </p>
+  </description>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-11-13">
+      <description>
+        <p>First Linux version.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

@@ -1,0 +1,33 @@
+[package]
+name = "diskscout"
+version = "0.1.0"
+edition = "2024"
+description = "Read-only browser for finding large files and folders"
+publish = false
+default-run = "diskscout"
+
+[lib]
+name = "diskscout"
+path = "src/lib.rs"
+
+[[bin]]
+name = "diskscout"
+path = "src/main.rs"
+
+[[bin]]
+name = "scan-check"
+path = "src/bin/scan-check.rs"
+
+[dependencies]
+# Keep to GTK 4.14 / libadwaita 1.5 so the app also builds on Ubuntu LTS and Debian stable.
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+rustix = { version = "1", features = ["fs"] }
+serde_json = "1"
+glib-unix = "0.22"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = true

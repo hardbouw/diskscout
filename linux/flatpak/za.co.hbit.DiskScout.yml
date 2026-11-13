@@ -1,0 +1,42 @@
+# Flatpak build of Disk Scout. Build and install it with flatpak/build.sh.
+id: za.co.hbit.DiskScout
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: diskscout
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Read-only access to home, drives and other folders. Disk Scout never writes outside its own data.
+  - --filesystem=host:ro
+  # Show in Files with several items selected.
+  - --talk-name=org.freedesktop.FileManager1
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+modules:
+  - name: diskscout
+    buildsystem: simple
+    build-options:
+      env:
+        CARGO_HOME: /run/build/diskscout/cargo
+      # Crates are downloaded during the build. Fine for local builds; Flathub would need
+      # vendored sources (flatpak-cargo-generator) instead.
+      build-args:
+        - --share=network
+    build-commands:
+      - cargo build --release --locked --bin diskscout
+      - install -Dm755 target/release/diskscout /app/bin/diskscout
+      - install -Dm644 data/za.co.hbit.DiskScout.desktop /app/share/applications/za.co.hbit.DiskScout.desktop
+      - install -Dm644 data/za.co.hbit.DiskScout.metainfo.xml /app/share/metainfo/za.co.hbit.DiskScout.metainfo.xml
+      - install -Dm644 data/icons/za.co.hbit.DiskScout.svg /app/share/icons/hicolor/scalable/apps/za.co.hbit.DiskScout.svg
+      - install -Dm644 data/icons/za.co.hbit.DiskScout-symbolic.svg /app/share/icons/hicolor/symbolic/apps/za.co.hbit.DiskScout-symbolic.svg
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - target
+          - flatpak

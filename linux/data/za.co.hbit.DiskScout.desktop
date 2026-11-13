@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Scout
+Comment=Find the large files and folders using your disk space
+Exec=diskscout
+Icon=za.co.hbit.DiskScout
+Terminal=false
+Categories=GTK;GNOME;System;Filesystem;
+Keywords=disk;space;usage;size;storage;folder;
+StartupNotify=true
