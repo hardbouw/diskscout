@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101311">
+    <title>Disk Scout</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Disk Scout home">
+          <span class="brand-mark" aria-hidden="true">◒</span>
+          <span>disk<span class="brand-light">scout</span></span>
+        </a>
+        <span class="local-badge"><span></span> LOCAL &amp; READ-ONLY</span>
+      </header>
+
+      <section class="intro">
+        <p class="eyebrow">YOUR STORAGE, DECODED</p>
+        <h1>Find what's taking<br class="mobile-break"> up space.</h1>
+        <p class="intro-copy">Explore your folders, spot the space hogs, and decide what to do next.</p>
+      </section>
+
+      <div id="offline-banner" class="offline-banner" role="alert" hidden>
+        Disk Scout has stopped. Open the Disk Scout app again, then reload this page.
+      </div>
+
+      <section class="browser-card" aria-label="Disk browser">
+        <div class="toolbar">
+          <div class="location-controls">
+            <button id="up-button" class="icon-button" title="Go up one folder" aria-label="Go up one folder" disabled>↑</button>
+            <div class="location-select-wrap">
+              <span class="location-icon" aria-hidden="true">⌂</span>
+              <select id="root-select" aria-label="Go to a location">
+                <option value="" hidden>Go to…</option>
+              </select>
+            </div>
+            <button id="refresh-button" class="icon-button" title="Refresh folder" aria-label="Refresh folder">↻</button>
+          </div>
+          <div class="scan-controls">
+            <label class="auto-toggle" title="Calculate folder sizes automatically when you open a folder that hasn't been calculated yet">
+              <input id="auto-toggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span>Auto-calculate</span>
+            </label>
+            <label class="depth-wrap" title="Also remember the sizes of subfolders this many levels down, so opening them is instant">
+              <span>Depth</span>
+              <select id="depth-select" aria-label="How many levels of subfolders to remember"></select>
+            </label>
+            <button id="scan-button" class="scan-button" disabled>
+              <span class="scan-dot" aria-hidden="true">◉</span>
+              <span class="scan-label">Calculate folder sizes</span>
+            </button>
+          </div>
+        </div>
+
+        <nav id="breadcrumbs" class="breadcrumbs" aria-label="Folder path"></nav>
+
+        <div class="folder-heading">
+          <div>
+            <h2><span id="folder-name">Loading…</span> <span id="folder-total" class="folder-total" hidden></span></h2>
+            <p id="folder-path" class="folder-path"></p>
+          </div>
+          <div class="heading-meta">
+            <div id="volume-info" class="volume-info" hidden>
+              <span class="volume-text"></span>
+              <span class="volume-bar" aria-hidden="true"><span class="volume-fill"></span></span>
+            </div>
+            <div class="item-count" id="item-count"></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-head">
+            <button type="button" data-sort="name">Name</button>
+            <button type="button" data-sort="size">Size</button>
+          </div>
+          <div id="entries" class="entries" aria-live="polite">
+            <div class="empty-state">Connecting to your Mac…</div>
+          </div>
+        </div>
+
+        <div id="scan-status" class="scan-status" role="status" aria-live="polite"></div>
+      </section>
+
+      <footer>
+        <span>Sizes reflect space allocated on disk where macOS reports it.</span>
+        <span>Calculated sizes are remembered between visits · nothing is uploaded or changed.</span>
+      </footer>
+    </main>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+
+# macOS build output
+macos/build/
+
+# Android (also covered by android/.gitignore)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+
+# Signing secrets — never commit
+*.jks
+*.keystore
+keystore.properties
