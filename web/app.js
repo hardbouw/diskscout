@@ -15,12 +15,18 @@ const entriesElement = document.querySelector("#entries");
 const scanStatus = document.querySelector("#scan-status");
 const sortButtons = document.querySelectorAll("[data-sort]");
 const offlineBanner = document.querySelector("#offline-banner");
+const sizeNote = document.querySelector("#size-note");
 
 const ACTIVE = new Set(["queued", "scanning"]);
 const KIND_ORDER = { folder: 0, file: 1, link: 2, other: 3, unknown: 4 };
 
+// Filled in from /api/roots: the Mac and Windows servers name things differently.
+const platform = { system: "macOS", fileManager: "Finder" };
+
 const state = {
   path: "",
+  parent: null,
+  crumbs: [],
   entries: [],
   total: null,
   volume: null,
@@ -77,7 +83,17 @@ function formatAge(seconds) {
 
 function readablePathName(path) {
   if (path === "/") return "Computer";
-  return path.split("/").filter(Boolean).at(-1) || path;
+  return path.split(/[\\/]/).filter(Boolean).at(-1) || path;
+}
+
+// The enclosing folder of "/Users/me" or "C:\Users\me", or null at the top. The server
+// sends the parent with each folder; this is for folders that failed to open.
+function parentOf(path) {
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const index = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  if (index < 0) return null;
+  const parent = index === 0 ? "/" : trimmed.slice(0, index);
+  return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
 }
 
 function plural(count, word) {
@@ -131,27 +147,30 @@ function jobCoversHere() {
 
 /* ---------- rendering ---------- */
 
-function renderBreadcrumbs(path) {
-  breadcrumbs.replaceChildren();
-  const segments = path.split("/").filter(Boolean);
-  const paths = ["/"];
-  let accumulated = "";
-  for (const segment of segments) {
-    accumulated += `/${segment}`;
-    paths.push(accumulated);
+// Path bar items for a folder the server didn't describe (because it failed to open).
+function crumbsFor(path) {
+  const chain = [];
+  for (let current = path; current; current = parentOf(current)) {
+    chain.unshift({ name: current === "/" ? "Computer" : readablePathName(current), path: current });
   }
-  paths.forEach((value, index) => {
+  return chain;
+}
+
+function renderBreadcrumbs(items) {
+  breadcrumbs.replaceChildren();
+  const separatorText = items[0]?.path === "/" ? "/" : "›";
+  items.forEach((item, index) => {
     if (index > 0) {
       const separator = document.createElement("span");
       separator.className = "crumb-separator";
-      separator.textContent = "/";
+      separator.textContent = separatorText;
       breadcrumbs.append(separator);
     }
     const button = document.createElement("button");
-    button.className = `crumb${index === paths.length - 1 ? " current" : ""}`;
-    button.textContent = index === 0 ? "Computer" : segments[index - 1];
-    button.disabled = index === paths.length - 1;
-    button.addEventListener("click", () => browse(value));
+    button.className = `crumb${index === items.length - 1 ? " current" : ""}`;
+    button.textContent = item.name;
+    button.disabled = index === items.length - 1;
+    button.addEventListener("click", () => browse(item.path));
     breadcrumbs.append(button);
   });
   breadcrumbs.scrollLeft = breadcrumbs.scrollWidth;
@@ -243,9 +262,9 @@ function renderEntries() {
 
     const reveal = document.createElement("button");
     reveal.className = "reveal-button";
-    reveal.textContent = "Show in Finder";
-    reveal.title = `Reveal ${entry.name} in Finder`;
-    reveal.addEventListener("click", () => revealInFinder(entry.path));
+    reveal.textContent = `Show in ${platform.fileManager}`;
+    reveal.title = `Reveal ${entry.name} in ${platform.fileManager}`;
+    reveal.addEventListener("click", () => revealInFileManager(entry.path));
     nameWrap.append(reveal);
     row.append(nameWrap);
 
@@ -314,7 +333,7 @@ function renderScanControls() {
   let text = `Folder sizes calculated ${formatAge(Math.min(...times))}.`;
   if (missingFolderSizes()) text = `Some folder sizes are missing. Others calculated ${formatAge(Math.min(...times))}.`;
   if (job && job.path === state.path && job.status === "done" && job.errors) {
-    text += ` ${plural(job.errors, "item")} macOS couldn't read.`;
+    text += ` ${plural(job.errors, "item")} ${platform.system} couldn't read.`;
   }
   scanStatus.textContent = text;
 }
@@ -353,6 +372,8 @@ async function browse(path, { push = true } = {}) {
     const result = await request(`/api/browse?path=${encodeURIComponent(path)}`);
     if (token !== state.browseToken) return;
     state.path = result.path;
+    state.parent = result.parent;
+    state.crumbs = result.crumbs || crumbsFor(result.path);
     state.entries = result.entries;
     state.total = result.total;
     state.volume = result.volume;
@@ -360,7 +381,7 @@ async function browse(path, { push = true } = {}) {
     state.loading = false;
     setLocation(state.path, push && state.path !== window.history.state?.path);
     upButton.disabled = !result.parent;
-    renderBreadcrumbs(state.path);
+    renderBreadcrumbs(state.crumbs);
     render();
     if (jobIsActive()) schedulePoll();
     else maybeAutoScan();
@@ -368,12 +389,14 @@ async function browse(path, { push = true } = {}) {
     if (token !== state.browseToken) return;
     state.loading = false;
     state.path = path;
+    state.parent = parentOf(path);
+    state.crumbs = crumbsFor(path);
     state.entries = [];
     state.total = null;
     folderName.textContent = "Couldn't open folder";
-    upButton.disabled = path === "/";
+    upButton.disabled = !state.parent;
     itemCount.textContent = "";
-    renderBreadcrumbs(path);
+    renderBreadcrumbs(state.crumbs);
     entriesElement.replaceChildren();
     const failure = document.createElement("div");
     failure.className = "empty-state error";
@@ -384,8 +407,7 @@ async function browse(path, { push = true } = {}) {
 }
 
 function goUp() {
-  if (!state.path || state.path === "/") return;
-  browse(state.path.slice(0, state.path.lastIndexOf("/")) || "/");
+  if (state.parent) browse(state.parent);
 }
 
 /* ---------- scanning ---------- */
@@ -464,7 +486,7 @@ async function poll() {
   }
 }
 
-async function revealInFinder(path) {
+async function revealInFileManager(path) {
   try {
     await postJson("/api/reveal", { path });
   } catch (error) {
@@ -516,6 +538,11 @@ async function initialize() {
   autoToggle.checked = settings.auto;
   try {
     const result = await request("/api/roots");
+    platform.system = result.system || platform.system;
+    platform.fileManager = result.fileManager || platform.fileManager;
+    if (platform.system === "Windows") {
+      sizeNote.textContent = "Sizes are the space files take on disk, as Explorer's “Size on disk” shows them.";
+    }
     for (let depth = 1; depth <= result.maxDepth; depth += 1) {
       const option = document.createElement("option");
       option.value = String(depth);

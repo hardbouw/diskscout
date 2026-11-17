@@ -18,6 +18,11 @@ android/local.properties
 *.keystore
 keystore.properties
 
+# Windows build output
+windows/bin/
+windows/obj/
+windows/build/
+
 # Linux build output
 linux/target/
 linux/flatpak/build-dir/

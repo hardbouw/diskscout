@@ -1,6 +1,6 @@
 # Disk Scout
 
-Disk Scout is a small, read-only app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/) and an Android version in [`android/`](android/). Nothing is uploaded, and no version can delete or modify files.
+Disk Scout is a small, read-only app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/), a Windows app in [`windows/`](windows/) (for now a window around the web version) and an Android version in [`android/`](android/). Nothing is uploaded, and no version can delete or modify files.
 
 ## Run it
 
@@ -26,6 +26,16 @@ This builds the GTK 4 / libadwaita app in [`linux/`](linux/) and installs it for
 
 The Linux app has the same features as the Mac app, with **Show in Files** instead of Show in Finder, the Go and Sizes items in the main menu (**☰**), and Ctrl in place of ⌘ (`Alt+←` `Alt+→` back/forward, `Alt+↑` enclosing folder, `Ctrl+K` calculate, `Ctrl+Shift+K` recalculate everything, `Ctrl+?` for all shortcuts). Remembered sizes are kept in `~/.cache/diskscout/sizes.json`, in the same format as the Mac app's.
 
+### Windows app
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\build.ps1
+```
+
+This builds the app in [`windows/`](windows/) and installs **Disk Scout** for your user in `%LOCALAPPDATA%\Programs\Disk Scout`, with a Start menu shortcut. No administrator access is needed. It's a WebView2 window around the web version: it starts `app.py` in the background and stops it when the window closes, so it needs Python 3.9 or newer, plus the .NET 10 SDK to build. A native Windows app will replace it later. [`windows/README.md`](windows/README.md) has the details and `windows\uninstall.ps1`.
+
+On Windows the locations are Home and each drive (**Local Disk (C:)** and so on), and the reveal button is **Show in Explorer**. Remembered sizes are kept in `%LOCALAPPDATA%\DiskScout\sizes.json`, in the same format as the other versions.
+
 ### Web version
 
 The original browser version still works and shares the same remembered sizes:
@@ -34,7 +44,7 @@ The original browser version still works and shares the same remembered sizes:
 python3 app.py
 ```
 
-It opens at <http://127.0.0.1:8765>. Press `Ctrl+C` to stop it. Options: `--port 9000`, `--no-browser`, and `--background` (quiet, and stops after 20 idle minutes).
+It opens at <http://127.0.0.1:8765>. Press `Ctrl+C` to stop it. Options: `--port 9000`, `--no-browser`, `--background` (quiet, and stops after 20 idle minutes), and `--exit-with PID` (stops when that process exits; the Windows app uses it). It runs on Windows too (`py app.py`), where it uses the Windows app's remembered sizes.
 
 ## Use it
 
@@ -51,9 +61,10 @@ It opens at <http://127.0.0.1:8765>. Press `Ctrl+C` to stop it. Options: `--port
 - Symbolic links aren't followed, and hard-linked files are counted once.
 - Scans stay on one volume, and skip `/System/Volumes/Data`, which macOS already shows through `/Users`, `/Applications` and the other firmlinked folders. Calculating **Computer** therefore doesn't count your data twice.
 - macOS may deny access to some protected folders; those are counted in the scan's unreadable-item total.
+- **On Windows**, sizes are the space allocated on disk, as Explorer's **Size on disk** shows it: files only in the cloud (OneDrive's "online-only" files) count as 0, and compressed files count at their compressed size. Hard links are recognised by file ID on NTFS and ReFS and counted once, which matters because Windows hard-links most of `System32` into `WinSxS` (on the development machine that's 66,000 links, and counting them again would add over 12 GB to `C:\Windows`). Symbolic links, junctions (such as `Application Data` in your home folder) and folders where another drive is mounted are shown with ↗ and not followed, so a scan stays on one drive. OneDrive folders are followed normally. Folders that need administrator rights are counted as unreadable; the app never asks to run as administrator.
 - **On Linux**, scans stay on one filesystem but do cross into its other mounts, so **Computer** includes `/home` when it's a btrfs subvolume of the same disk (as on Fedora). Virtual filesystems such as `/proc`, `/sys` and `/tmp` show as **Not on disk**, other partitions and drives (such as `/boot`) as **Other drive**, and bind mounts as **Shown twice**; none of these are counted. Symbolic links aren't followed, but each link's own space is counted, as `du` does. Totals match `du`; on btrfs, compressed and reflinked files count at their uncompressed size, and snapshots inside a scanned folder are counted in full.
 
-The web version's server binds only to `127.0.0.1`, rejects requests from other websites, and uses Python's standard library; no packages or administrator access are required. If macOS asks for access to a protected location, grant it only if you want to inspect that location.
+The web version's server binds only to `127.0.0.1`, rejects requests from other websites, and uses Python's standard library (on Windows, `winfs.py` calls the Windows API through `ctypes`); no packages or administrator access are required. If macOS asks for access to a protected location, grant it only if you want to inspect that location.
 
 ## Changes across versions
 
