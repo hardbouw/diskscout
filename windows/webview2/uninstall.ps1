@@ -10,7 +10,7 @@ Also delete %LOCALAPPDATA%\DiskScout: the remembered sizes, window position, ser
 and the WebView2 profile. (The Mac and Linux apps keep their own copies.)
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
+powershell -ExecutionPolicy Bypass -File windows\webview2\uninstall.ps1
 #>
 param(
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Programs\Disk Scout'),

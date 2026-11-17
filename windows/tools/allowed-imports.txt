@@ -1,0 +1,144 @@
+# Imports that Disk Scout may use: dll!Function, each checked to exist on Windows 7 SP1.
+# tools\check-imports.ps1 rejects any .exe that imports something not listed here.
+# Add an entry only after checking its "Minimum supported client" on Microsoft Learn;
+# anything newer than Windows 7 is loaded at runtime instead (src\win7.h).
+#
+# W0 (2026-11-17): the union of the x64 and x86 imports of the first build, MSVC 14.44
+# with the static runtime. The newest are Vista-era (InitializeCriticalSectionEx, SRW
+# locks, condition variables, Fls*). SetDefaultDllDirectories, GetDpiForWindow and
+# SystemParametersInfoForDpi are looked up at runtime and so are not imported.
+
+# comctl32.dll
+comctl32.dll!InitCommonControlsEx
+
+# gdi32.dll
+gdi32.dll!CreateFontIndirectW
+gdi32.dll!DeleteObject
+gdi32.dll!GetDeviceCaps
+gdi32.dll!GetObjectW
+gdi32.dll!GetStockObject
+gdi32.dll!SelectObject
+gdi32.dll!SetBkMode
+gdi32.dll!SetTextColor
+
+# kernel32.dll
+kernel32.dll!AcquireSRWLockExclusive
+kernel32.dll!CloseHandle
+kernel32.dll!CreateFileW
+kernel32.dll!DecodePointer
+kernel32.dll!DeleteCriticalSection
+kernel32.dll!EncodePointer
+kernel32.dll!EnterCriticalSection
+kernel32.dll!ExitProcess
+kernel32.dll!FindClose
+kernel32.dll!FindFirstFileExW
+kernel32.dll!FindNextFileW
+kernel32.dll!FlsAlloc
+kernel32.dll!FlsFree
+kernel32.dll!FlsGetValue
+kernel32.dll!FlsSetValue
+kernel32.dll!FlushFileBuffers
+kernel32.dll!FreeEnvironmentStringsW
+kernel32.dll!FreeLibrary
+kernel32.dll!GetACP
+kernel32.dll!GetCommandLineA
+kernel32.dll!GetCommandLineW
+kernel32.dll!GetConsoleMode
+kernel32.dll!GetConsoleOutputCP
+kernel32.dll!GetCPInfo
+kernel32.dll!GetCurrentProcess
+kernel32.dll!GetCurrentProcessId
+kernel32.dll!GetCurrentThreadId
+kernel32.dll!GetEnvironmentStringsW
+kernel32.dll!GetFileType
+kernel32.dll!GetLastError
+kernel32.dll!GetModuleFileNameW
+kernel32.dll!GetModuleHandleExW
+kernel32.dll!GetModuleHandleW
+kernel32.dll!GetOEMCP
+kernel32.dll!GetProcAddress
+kernel32.dll!GetProcessHeap
+kernel32.dll!GetStartupInfoW
+kernel32.dll!GetStdHandle
+kernel32.dll!GetStringTypeW
+kernel32.dll!GetSystemDirectoryW
+kernel32.dll!GetSystemTimeAsFileTime
+kernel32.dll!HeapAlloc
+kernel32.dll!HeapFree
+kernel32.dll!HeapReAlloc
+kernel32.dll!HeapSetInformation
+kernel32.dll!HeapSize
+kernel32.dll!InitializeCriticalSectionAndSpinCount
+kernel32.dll!InitializeCriticalSectionEx
+kernel32.dll!InitializeSListHead
+kernel32.dll!IsDebuggerPresent
+kernel32.dll!IsProcessorFeaturePresent
+kernel32.dll!IsValidCodePage
+kernel32.dll!LCMapStringW
+kernel32.dll!LeaveCriticalSection
+kernel32.dll!LoadLibraryExW
+kernel32.dll!MulDiv
+kernel32.dll!MultiByteToWideChar
+kernel32.dll!QueryPerformanceCounter
+kernel32.dll!RaiseException
+kernel32.dll!ReleaseSRWLockExclusive
+kernel32.dll!RtlCaptureContext
+kernel32.dll!RtlLookupFunctionEntry
+kernel32.dll!RtlPcToFileHeader
+kernel32.dll!RtlUnwind
+kernel32.dll!RtlUnwindEx
+kernel32.dll!RtlVirtualUnwind
+kernel32.dll!SetDllDirectoryW
+kernel32.dll!SetErrorMode
+kernel32.dll!SetFilePointerEx
+kernel32.dll!SetLastError
+kernel32.dll!SetStdHandle
+kernel32.dll!SetUnhandledExceptionFilter
+kernel32.dll!SleepConditionVariableSRW
+kernel32.dll!TerminateProcess
+kernel32.dll!TlsAlloc
+kernel32.dll!TlsFree
+kernel32.dll!TlsGetValue
+kernel32.dll!TlsSetValue
+kernel32.dll!UnhandledExceptionFilter
+kernel32.dll!VirtualProtect
+kernel32.dll!WakeAllConditionVariable
+kernel32.dll!WideCharToMultiByte
+kernel32.dll!WriteConsoleW
+kernel32.dll!WriteFile
+
+# ole32.dll
+ole32.dll!CoInitializeEx
+ole32.dll!CoUninitialize
+
+# user32.dll
+user32.dll!BeginPaint
+user32.dll!CreateWindowExW
+user32.dll!DefWindowProcW
+user32.dll!DestroyWindow
+user32.dll!DispatchMessageW
+user32.dll!DrawTextW
+user32.dll!EndPaint
+user32.dll!GetClientRect
+user32.dll!GetDC
+user32.dll!GetMessageW
+user32.dll!GetSysColor
+user32.dll!GetSystemMetrics
+user32.dll!GetWindowLongPtrW
+user32.dll!GetWindowLongW
+user32.dll!InvalidateRect
+user32.dll!LoadAcceleratorsW
+user32.dll!LoadCursorW
+user32.dll!LoadImageW
+user32.dll!MessageBoxW
+user32.dll!PostQuitMessage
+user32.dll!RegisterClassExW
+user32.dll!ReleaseDC
+user32.dll!SetWindowLongPtrW
+user32.dll!SetWindowLongW
+user32.dll!SetWindowPos
+user32.dll!ShowWindow
+user32.dll!SystemParametersInfoW
+user32.dll!TranslateAcceleratorW
+user32.dll!TranslateMessage
+user32.dll!UpdateWindow

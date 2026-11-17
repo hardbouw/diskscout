@@ -1,6 +1,6 @@
 # Disk Scout
 
-Disk Scout is a small, read-only app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/), a Windows app in [`windows/`](windows/) (for now a window around the web version) and an Android version in [`android/`](android/). Nothing is uploaded, and no version can delete or modify files.
+Disk Scout is a small, read-only app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/), a Windows app in [`windows/webview2/`](windows/webview2/) (for now a window around the web version; a native Windows app is being built in [`windows/`](windows/), see [WINDOWS_PLAN.md](WINDOWS_PLAN.md)) and an Android version in [`android/`](android/). Nothing is uploaded, and no version can delete or modify files.
 
 ## Run it
 
@@ -29,10 +29,10 @@ The Linux app has the same features as the Mac app, with **Show in Files** inste
 ### Windows app
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File windows\build.ps1
+powershell -ExecutionPolicy Bypass -File windows\webview2\build.ps1
 ```
 
-This builds the app in [`windows/`](windows/) and installs **Disk Scout** for your user in `%LOCALAPPDATA%\Programs\Disk Scout`, with a Start menu shortcut. No administrator access is needed. It's a WebView2 window around the web version: it starts `app.py` in the background and stops it when the window closes, so it needs Python 3.9 or newer, plus the .NET 10 SDK to build. A native Windows app will replace it later. [`windows/README.md`](windows/README.md) has the details and `windows\uninstall.ps1`.
+This builds the app in [`windows/webview2/`](windows/webview2/) and installs **Disk Scout** for your user in `%LOCALAPPDATA%\Programs\Disk Scout`, with a Start menu shortcut. No administrator access is needed. It's a WebView2 window around the web version: it starts `app.py` in the background and stops it when the window closes, so it needs Python 3.9 or newer, plus the .NET 10 SDK to build. A native Windows app will replace it later ([WINDOWS_PLAN.md](WINDOWS_PLAN.md)). [`windows/webview2/README.md`](windows/webview2/README.md) has the details and `windows\webview2\uninstall.ps1`.
 
 On Windows the locations are Home and each drive (**Local Disk (C:)** and so on), and the reveal button is **Show in Explorer**. Remembered sizes are kept in `%LOCALAPPDATA%\DiskScout\sizes.json`, in the same format as the other versions.
 

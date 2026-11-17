@@ -20,7 +20,7 @@ This file is not a plan: it is committed with the code it describes. [LINUX_PLAN
 4. **Close** an entry when no column is `?` or `todo`: move it to Closed. Keep only the last 30 closed entries; older ones are in Git history.
 5. A new version gets a new column; mark it `?` on every open entry. (Windows was added this way on 2026-11-17.)
 
-Columns: **Mac** (`macos/`, SwiftUI) · **Web** (`app.py` and `web/` on the Mac) · **Android** (`android/`) · **Linux** (`linux/`, GTK) · **Windows** (`windows/`: a WebView2 window around `app.py`, `winfs.py` and `web/`, running on Windows). Web and Windows share code, so a change to `app.py` or `web/` is checked in both columns: Windows uses `winfs.py` instead of the scandir code in `app.py` for reading folders.
+Columns: **Mac** (`macos/`, SwiftUI) · **Web** (`app.py` and `web/` on the Mac) · **Android** (`android/`) · **Linux** (`linux/`, GTK) · **Windows** (`windows/webview2/`: a WebView2 window around `app.py`, `winfs.py` and `web/`, running on Windows, until the native app in `windows/` replaces it; see [WINDOWS_PLAN.md](WINDOWS_PLAN.md)). Web and Windows share code, so a change to `app.py` or `web/` is checked in both columns: Windows uses `winfs.py` instead of the scandir code in `app.py` for reading folders.
 
 ## Open
 

@@ -1,69 +1,34 @@
-# Disk Scout for Windows
+# Disk Scout for Windows (native)
 
-A desktop window around the web version (`../app.py` and `../web/`), so Disk Scout runs on Windows as an app with its own Start menu entry, taskbar icon and window, instead of a browser tab. It's the first Windows version. A native app will replace it later, with the same scanning rules (see "Carrying over to the native app" below).
+The native Windows app: C++ and the plain Win32 API, with the C/C++ runtime linked in, so a single `DiskScout.exe` runs on Windows 7 SP1 to 11 with nothing else installed (no .NET, no Visual C++ redistributable, no WebView2, no Python). The design and milestones are in [WINDOWS_PLAN.md](../WINDOWS_PLAN.md).
 
-## Requirements
+**Status: W0 (toolchain and skeleton) is done.** The app opens an empty window with the menu bar; folders and sizes come in W1 to W3. Until then, the usable Windows version is the WebView2 wrapper in [`webview2/`](webview2/).
 
-- Windows 10 or 11 with the **Microsoft Edge WebView2 Runtime** (part of Windows 11; on Windows 10 it comes with Edge updates).
-- **Python 3.9 or newer**, found as `py -3` or `python` (set `DISKSCOUT_PYTHON` to a `python.exe` to choose one). The server uses only the standard library.
-- To build: the **.NET 10 SDK** or newer. To run: the .NET 10 Desktop Runtime, which the SDK includes.
+## Build
 
-No administrator rights are needed to build, install or run it.
-
-## Build and install
+Needs the **Visual Studio 2022 C++ build tools (v143, MSVC 14.3x/14.4x)**: in the Visual Studio Installer, "Desktop development with C++" in VS 2022 Build Tools, or the "MSVC v143 - VS 2022 C++ x64/x86 build tools" component in VS 2026. The VS 2026 tools themselves (v145) can't build for Windows 7, so the script won't use them.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\build.ps1
 ```
 
-This publishes the app, copies `app.py`, `winfs.py` and `web\` into a `server` folder next to it, installs everything in `%LOCALAPPDATA%\Programs\Disk Scout` and adds **Disk Scout** to the Start menu. Run it again after changing the C# sources, `app.py`, `winfs.py` or `web\`. A running copy is closed first.
+This builds `windows\build\x64\DiskScout.exe` and `windows\build\x86\DiskScout.exe` (`-Arch x64` or `-Arch x86` for one, `-DebugBuild` for a debug build with a `.pdb`). No administrator rights are needed.
 
-- `-NoInstall` only builds, into `windows\build\Disk Scout`.
-- `-Destination <folder>` installs somewhere else. The script only replaces a folder that holds an earlier install or is empty.
+## Staying Windows 7 compatible
 
-To remove it: `powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1`. Add `-RemoveData` to also delete the remembered sizes and settings.
+- The build defines `_WIN32_WINNT=0x0601`, so the Windows SDK headers hide every API newer than Windows 7, and links with `/SUBSYSTEM:WINDOWS,6.01`.
+- Newer functions are looked up at runtime with `optionalFunction()` in [`src/win7.h`](src/win7.h), with a fallback when they're missing (for example `GetDpiForWindow`).
+- After linking, [`tools/check-imports.ps1`](tools/check-imports.ps1) fails the build if the `.exe` imports anything not in [`tools/allowed-imports.txt`](tools/allowed-imports.txt), which lists only functions checked to exist on Windows 7 SP1. A C runtime DLL (`VCRUNTIME140.dll`, `ucrtbase.dll`) would fail it too. When the check fails after a code change, look up each new function's "Minimum supported client" on Microsoft Learn: add it to the list if it says Windows 7 or earlier, otherwise load it at runtime.
+- DLLs are loaded from System32 only (`hardenDllSearch`, `loadSystemLibrary`), because a portable `.exe` often runs from the Downloads folder.
 
-During development, `dotnet run --project windows` runs the app straight from the repository: it finds `app.py` by looking upwards from the build folder.
+## Layout
 
-## How it works
-
-| Piece | What it does |
+| Path | |
 | --- | --- |
-| `Program.cs` | One window at a time: opening Disk Scout again brings the open window to the front. |
-| `ServerHost.cs` | Finds Python and the server files, then starts `app.py --port 8765 --no-browser --background --exit-with <app's PID>`. If Disk Scout is already answering on 8765 (for example `py app.py` started by hand), the window uses that server instead. If another program has the port, it tries 8766 to 8774. |
-| `MainForm.cs` | The WebView2 window: dark title bar, the page's title as the window title, window size and position remembered, and a page explaining what's wrong if the server can't start (Python missing, files missing, or the server's last log lines). Links that leave the app open in the default browser. |
-| `../winfs.py` | Windows support for `app.py`: reads each folder in one pass with `GetFileInformationByHandleEx(FileIdBothDirectoryInfo)`, lists drives, and opens Explorer for **Show in Explorer**. |
-
-The server stops when the window closes (`--exit-with`), after cancelling any calculation and saving the remembered sizes. `Alt+↑` goes up one folder, and WebView2's own keys work as in Edge (`Alt+←` / `Alt+→` back and forward, `F5` reload, `Ctrl` + mouse wheel to zoom).
-
-### Files it keeps
-
-All in `%LOCALAPPDATA%\DiskScout`:
-
-| File | |
-| --- | --- |
-| `sizes.json` | Remembered folder sizes, in the same format as the Mac and Linux apps (30-day expiry). `py app.py` on Windows uses the same file. |
-| `window.json` | Window size, position and maximized state. |
-| `server.log` | The server's output from the latest launch. |
-| `WebView2\` | The WebView2 profile, which holds the page's own settings (Auto-calculate, Depth and sort order). |
-
-## Windows sizes and boundaries
-
-`os.scandir` on Windows doesn't report file IDs or link counts, and asking for them with `os.lstat` opens every file: about 0.3 ms each, which would add minutes to a scan of `C:\`. `winfs.list_entries` gets the allocated size, attributes, reparse tag and file ID for a whole folder in one call, and reads `C:\Program Files` (136,000 files) in about 5 s on the development machine.
-
-- **Sizes** are allocated bytes (Explorer's **Size on disk**), like `st_blocks` on the Mac and Linux. OneDrive files that are only in the cloud take 0 bytes.
-- **Hard links** are counted once, by file ID, on NTFS and ReFS. Other filesystems (FAT, exFAT, most network shares) don't have stable file IDs, so files there are all counted; those filesystems don't have hard links anyway. `C:\Windows` here has 66,000 extra links into `WinSxS`.
-- **Links aren't followed**: symbolic links, junctions and volume mount points (reparse points whose tag is a *name surrogate*) show with ↗ and count as 0, as NTFS keeps their target in the file record. Cloud-file reparse points (OneDrive) aren't name surrogates, so those folders are walked normally.
-- **One drive per scan** follows from that, because another drive mounted in a folder is a mount point. There's no device comparison as on the Mac.
-- **Unreadable folders**, such as `C:\System Volume Information` and other users' profiles, are counted in the status line ("… items Windows couldn't read"). There's no elevation. On the development machine a scan of all of `C:` checks 1.4 million items in about 100 s and can't read 564 folders, so it counts 170 GB of the 202 GB that Windows reports as used. The rest is mostly restore points and NTFS's own metadata.
-- **Long paths** work: folders are opened with the `\\?\` prefix.
-
-## Carrying over to the native app
-
-The web wrapper is meant to be replaced. When the native Windows app is built, keep:
-
-- the cache file and format (`%LOCALAPPDATA%\DiskScout\sizes.json`, `{"version":1,"entries":{parent:{name:[bytes,at]}}}`), so remembered sizes survive the switch;
-- the scanning rules above (`FileIdBothDirectoryInfo` or `NtQueryDirectoryFile`, file-ID hard-link detection on NTFS/ReFS, name-surrogate reparse points not followed);
-- Home plus drives as the locations, and **Show in Explorer**.
-
-Add a column for it in [PLATFORM_LOG.md](../PLATFORM_LOG.md) (or reuse **Windows**) and retire this folder once it ships.
+| `build.ps1` | Finds the v143 tools with `vswhere`, then runs `cl`, `rc` and `link` for each architecture and checks the imports. There's no `.vcxproj`: VS 2026 would offer to retarget it to v145. |
+| `res/` | Manifest (common controls 6, DPI awareness, `asInvoker`, supported Windows versions), menus, keyboard shortcuts and version information. The icon is `app.ico`. |
+| `src/main.cpp` | Startup and the message loop. |
+| `src/win7.*` | Runtime lookup of newer functions, and safe DLL loading. |
+| `src/ui/` | The window (`main_window`) and DPI helpers (`dpi`). |
+| `tools/` | The import check and its allowlist. |
+| `webview2/` | The earlier WebView2 wrapper around the web version, kept until the native app replaces it (W7). |

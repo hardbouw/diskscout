@@ -1,77 +1,154 @@
 <#
 .SYNOPSIS
-Builds Disk Scout for Windows and installs it for the current user.
+Builds the native Disk Scout for Windows (x64 and x86) and checks its imports.
 
 .DESCRIPTION
-Publishes the WebView2 app in windows\, puts the web version (app.py, winfs.py and web\)
-next to it in a "server" folder, installs the result in %LOCALAPPDATA%\Programs\Disk Scout
-and adds Disk Scout to the Start menu. No administrator rights are needed.
+Compiles windows\src with the Visual Studio 2022 (v143) C++ tools, linking the C/C++
+runtime statically, so the .exe runs on Windows 7 SP1 to 11 with nothing installed.
+The v145 tools that come with Visual Studio 2026 can't target Windows 7, 8 or 8.1, so
+this script refuses to use them.
 
-Run it again after changing the C# sources, app.py, winfs.py or web\.
+After linking, tools\check-imports.ps1 makes sure each .exe imports only system DLLs and
+functions that Windows 7 has (tools\allowed-imports.txt).
 
-.PARAMETER Destination
-Where to install. Default: %LOCALAPPDATA%\Programs\Disk Scout
+Output: windows\build\x64\DiskScout.exe and windows\build\x86\DiskScout.exe.
 
-.PARAMETER NoInstall
-Only build, into windows\build\Disk Scout.
+.PARAMETER Arch
+x64, x86 or all (the default).
+
+.PARAMETER DebugBuild
+Build without optimisation and with debug information (a .pdb next to the .exe).
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File windows\build.ps1
 #>
 param(
-    [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Programs\Disk Scout'),
-    [switch]$NoInstall
+    [ValidateSet('all', 'x64', 'x86')]
+    [string]$Arch = 'all',
+    [switch]$DebugBuild
 )
 
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
-$repo = Split-Path $here -Parent
-$output = Join-Path $here 'build\Disk Scout'
-$runtime = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }
 
-if (Test-Path $output) { Remove-Item $output -Recurse -Force }
+# --- Find the Visual Studio 2022 C++ tools (v143: MSVC 14.30 to 14.4x) -------------------
 
-Write-Host "Building ($runtime)..."
-& dotnet publish (Join-Path $here 'DiskScout.csproj') --nologo -c Release -r $runtime --self-contained false -p:DebugType=none -o $output
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (-not (Test-Path $vswhere)) { throw 'vswhere.exe not found: install the Visual Studio 2022 Build Tools with the C++ workload.' }
 
-$server = Join-Path $output 'server'
-New-Item -ItemType Directory -Force -Path (Join-Path $server 'web') | Out-Null
-Copy-Item -Path (Join-Path $repo 'app.py'), (Join-Path $repo 'winfs.py') -Destination $server
-Copy-Item -Path (Join-Path $repo 'web\*') -Destination (Join-Path $server 'web')
-
-if ($NoInstall) {
-    Write-Host "Built $output"
-    return
-}
-
-# Replace only an earlier install (or an empty folder), never some other folder by mistake.
-if (Test-Path $Destination) {
-    $isInstall = Test-Path (Join-Path $Destination 'DiskScout.exe')
-    $isEmpty = -not (Get-ChildItem -Force -Path $Destination | Select-Object -First 1)
-    if (-not ($isInstall -or $isEmpty)) {
-        throw "$Destination isn't empty and doesn't hold Disk Scout. Pick another -Destination."
+$toolsetDir = $null
+$vcvarsall = $null
+$installs = & $vswhere -products * -all -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+foreach ($install in $installs) {
+    $msvc = Join-Path $install 'VC\Tools\MSVC'
+    if (-not (Test-Path $msvc)) { continue }
+    $candidate = Get-ChildItem $msvc -Directory |
+        Where-Object { $_.Name -match '^14\.(3\d|4\d)\.' } |
+        Sort-Object { [version]$_.Name } -Descending |
+        Select-Object -First 1
+    if ($candidate -and (-not $toolsetDir -or [version]$candidate.Name -gt [version]$toolsetDir.Name)) {
+        $toolsetDir = $candidate
+        $vcvarsall = Join-Path $install 'VC\Auxiliary\Build\vcvarsall.bat'
     }
-    # Quit a running copy so its files can be replaced.
-    Get-Process -Name DiskScout -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($Destination, [StringComparison]::OrdinalIgnoreCase) } |
-        ForEach-Object {
-            Write-Host 'Closing the running Disk Scout...'
-            $_.CloseMainWindow() | Out-Null
-            if (-not $_.WaitForExit(5000)) { $_.Kill() }
-        }
-    Remove-Item -Path $Destination -Recurse -Force
 }
-New-Item -ItemType Directory -Force -Path (Split-Path $Destination -Parent) | Out-Null
-Copy-Item -Path $output -Destination $Destination -Recurse
+if (-not $toolsetDir) {
+    throw ('No v143 C++ toolset (MSVC 14.3x/14.4x) found. Install "MSVC v143 - VS 2022 C++ x64/x86 build tools" ' +
+           'from the Visual Studio Installer. The v145 tools (14.5x) can''t build for Windows 7.')
+}
+$toolset = $toolsetDir.Name
+Write-Host "Using MSVC $toolset ($vcvarsall)"
+# vcvarsall.bat looks for vswhere.exe on the PATH.
+$env:PATH = "$(Split-Path $vswhere -Parent);$env:PATH"
 
-$shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'Disk Scout.lnk'
-$shell = New-Object -ComObject WScript.Shell
-$shortcut = $shell.CreateShortcut($shortcutPath)
-$shortcut.TargetPath = Join-Path $Destination 'DiskScout.exe'
-$shortcut.WorkingDirectory = $Destination
-$shortcut.Description = "Find what's taking up space"
-$shortcut.Save()
+# --- Helpers -------------------------------------------------------------------------------
 
-Write-Host "Installed Disk Scout in $Destination"
-Write-Host "Added it to the Start menu ($shortcutPath)"
+# Runs vcvarsall for one architecture and returns the resulting environment.
+function Get-VcEnvironment([string]$target) {
+    $hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64') { 'x64' } else { 'x86' }
+    $vcArch = if ($hostArch -eq $target) { $target } else { "${hostArch}_$target" }
+    $output = & cmd.exe /d /c "`"$vcvarsall`" $vcArch -vcvars_ver=$toolset >nul && set"
+    if ($LASTEXITCODE -ne 0) { throw "vcvarsall.bat $vcArch -vcvars_ver=$toolset failed" }
+    $vars = @{}
+    foreach ($line in $output) {
+        $i = $line.IndexOf('=')
+        if ($i -gt 0) { $vars[$line.Substring(0, $i)] = $line.Substring($i + 1) }
+    }
+    return $vars
+}
+
+function Invoke-Tool([string]$exe, [string[]]$arguments) {
+    & $exe @arguments
+    if ($LASTEXITCODE -ne 0) { throw "$(Split-Path $exe -Leaf) failed with exit code $LASTEXITCODE" }
+}
+
+# --- Build ---------------------------------------------------------------------------------
+
+$sources = Get-ChildItem (Join-Path $here 'src') -Recurse -Filter *.cpp | ForEach-Object { $_.FullName }
+$rcFile = Join-Path $here 'res\DiskScout.rc'
+$targets = if ($Arch -eq 'all') { @('x64', 'x86') } else { @($Arch) }
+
+# Windows 7 is the oldest target: the SDK headers then hide every newer API.
+$defines = @(
+    '/DUNICODE', '/D_UNICODE', '/DWIN32_LEAN_AND_MEAN', '/DNOMINMAX',
+    '/D_WIN32_WINNT=0x0601', '/DWINVER=0x0601', '/DNTDDI_VERSION=0x06010000'
+)
+$compileFlags = @('/nologo', '/c', '/std:c++17', '/utf-8', '/W4', '/permissive-', '/EHsc', '/MT', '/Zc:__cplusplus')
+$linkFlags = @('/nologo', '/SUBSYSTEM:WINDOWS,6.01', '/DYNAMICBASE', '/NXCOMPAT', '/MANIFEST:NO')
+if ($DebugBuild) {
+    $compileFlags += @('/Od', '/Zi', '/D_DEBUG')
+    $compileFlags = $compileFlags -replace '^/MT$', '/MTd'
+    $linkFlags += @('/DEBUG')
+} else {
+    $compileFlags += @('/O2', '/GL', '/Gy', '/DNDEBUG')
+    $linkFlags += @('/LTCG', '/OPT:REF', '/OPT:ICF', '/RELEASE')
+}
+$libs = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'comctl32.lib', 'shell32.lib', 'shlwapi.lib',
+          'ole32.lib', 'oleaut32.lib', 'uxtheme.lib', 'dwmapi.lib', 'advapi32.lib')
+
+$savedEnv = @{}
+foreach ($item in Get-ChildItem Env:) { $savedEnv[$item.Name] = $item.Value }
+
+$built = @()
+try {
+    foreach ($target in $targets) {
+        Write-Host "Building $target..."
+        $vars = Get-VcEnvironment $target
+        foreach ($name in $vars.Keys) { [Environment]::SetEnvironmentVariable($name, $vars[$name], 'Process') }
+
+        $out = Join-Path $here "build\$target"
+        $obj = Join-Path $out 'obj'
+        if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $obj | Out-Null
+
+        $archFlags = if ($target -eq 'x86') { @('/arch:SSE2') } else { @() }
+        # The doubled backslash survives quoting: the folder has spaces, and a single
+        # trailing backslash would escape the closing quote.
+        Invoke-Tool 'cl.exe' ($compileFlags + $archFlags + $defines + @("/Fo$obj\\", "/Fd$obj\vc.pdb", "/I$here\src", "/I$here\res") + $sources)
+        Invoke-Tool 'rc.exe' (@('/nologo', '/DUNICODE', "/I$here\res", "/I$here", "/fo$obj\DiskScout.res") + @($rcFile))
+
+        $exe = Join-Path $out 'DiskScout.exe'
+        $machine = if ($target -eq 'x86') { @('/MACHINE:X86', '/LARGEADDRESSAWARE', '/SAFESEH') } else { @('/MACHINE:X64') }
+        $objects = Get-ChildItem $obj -Filter *.obj | ForEach-Object { $_.FullName }
+        Invoke-Tool 'link.exe' ($linkFlags + $machine + @("/OUT:$exe") + $objects + @("$obj\DiskScout.res") + $libs)
+
+        & (Join-Path $here 'tools\check-imports.ps1') -Exe $exe -Dumpbin (Get-Command dumpbin.exe).Source
+        if ($LASTEXITCODE -ne 0) { throw "Import check failed for $exe" }
+        $built += $exe
+
+        # Restore the original environment before the next architecture.
+        foreach ($item in Get-ChildItem Env:) {
+            if (-not $savedEnv.ContainsKey($item.Name)) { Remove-Item "Env:$($item.Name)" }
+        }
+        foreach ($name in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name], 'Process') }
+    }
+} finally {
+    foreach ($item in Get-ChildItem Env:) {
+        if (-not $savedEnv.ContainsKey($item.Name)) { Remove-Item "Env:$($item.Name)" }
+    }
+    foreach ($name in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name], 'Process') }
+}
+
+foreach ($exe in $built) {
+    $size = [math]::Round((Get-Item $exe).Length / 1KB)
+    Write-Host "Built $exe ($size KB)"
+}
