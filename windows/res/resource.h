@@ -45,3 +45,26 @@
 // Help
 #define IDM_SHORTCUTS 1301
 #define IDM_ABOUT 1302
+
+// Context menu and other commands without a menu-bar item
+#define IDM_CALCULATE_ITEM 1401
+#define IDM_SELECT_ALL 1402
+#define IDM_COPY_PATH_IN_LIST 1403
+
+// Go menu: one item per drive
+#define IDM_DRIVE_FIRST 1500
+#define IDM_DRIVE_LAST 1531
+
+// Controls
+#define IDC_NAV_TOOLBAR 2001
+#define IDC_PATH_BAR 2002
+#define IDC_CALCULATE_BUTTON 2003
+#define IDC_AUTO_CHECK 2004
+#define IDC_AUTO_LABEL 2005
+#define IDC_DEPTH_LABEL 2006
+#define IDC_DEPTH_COMBO 2007
+#define IDC_SIDEBAR_TREE 2008
+#define IDC_VOLUME_BAR 2009
+#define IDC_VOLUME_LABEL 2010
+#define IDC_FILE_LIST 2011
+#define IDC_INFO_BAR 2012

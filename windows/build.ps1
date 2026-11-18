@@ -11,7 +11,8 @@ this script refuses to use them.
 After linking, tools\check-imports.ps1 makes sure each .exe imports only system DLLs and
 functions that Windows 7 has (tools\allowed-imports.txt).
 
-Output: windows\build\x64\DiskScout.exe and windows\build\x86\DiskScout.exe.
+Output, per architecture in windows\build\<arch>\: DiskScout.exe, tests.exe (run after
+each build; -NoTests skips it) and scan_check.exe (a command-line scan).
 
 .PARAMETER Arch
 x64, x86 or all (the default).
@@ -25,7 +26,8 @@ powershell -ExecutionPolicy Bypass -File windows\build.ps1
 param(
     [ValidateSet('all', 'x64', 'x86')]
     [string]$Arch = 'all',
-    [switch]$DebugBuild
+    [switch]$DebugBuild,
+    [switch]$NoTests
 )
 
 $ErrorActionPreference = 'Stop'
@@ -83,7 +85,9 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
 
 # --- Build ---------------------------------------------------------------------------------
 
-$sources = Get-ChildItem (Join-Path $here 'src') -Recurse -Filter *.cpp | ForEach-Object { $_.FullName }
+$appSources = @(Join-Path $here 'src\main.cpp') + @(Get-ChildItem (Join-Path $here 'src\ui') -Filter *.cpp | ForEach-Object { $_.FullName })
+$coreSources = @(Get-ChildItem (Join-Path $here 'src\core') -Filter *.cpp | ForEach-Object { $_.FullName })
+$testSources = @(Get-ChildItem (Join-Path $here 'tests') -Filter *.cpp | ForEach-Object { $_.FullName })
 $rcFile = Join-Path $here 'res\DiskScout.rc'
 $targets = if ($Arch -eq 'all') { @('x64', 'x86') } else { @($Arch) }
 
@@ -123,16 +127,33 @@ try {
         $archFlags = if ($target -eq 'x86') { @('/arch:SSE2') } else { @() }
         # The doubled backslash survives quoting: the folder has spaces, and a single
         # trailing backslash would escape the closing quote.
-        Invoke-Tool 'cl.exe' ($compileFlags + $archFlags + $defines + @("/Fo$obj\\", "/Fd$obj\vc.pdb", "/I$here\src", "/I$here\res") + $sources)
+        Invoke-Tool 'cl.exe' ($compileFlags + $archFlags + $defines + @('/MP', "/Fo$obj\\", "/Fd$obj\vc.pdb", "/I$here\src", "/I$here\res") + $appSources + $coreSources + $testSources)
         Invoke-Tool 'rc.exe' (@('/nologo', '/DUNICODE', "/I$here\res", "/I$here", "/fo$obj\DiskScout.res") + @($rcFile))
 
-        $exe = Join-Path $out 'DiskScout.exe'
         $machine = if ($target -eq 'x86') { @('/MACHINE:X86', '/LARGEADDRESSAWARE', '/SAFESEH') } else { @('/MACHINE:X64') }
-        $objects = Get-ChildItem $obj -Filter *.obj | ForEach-Object { $_.FullName }
-        Invoke-Tool 'link.exe' ($linkFlags + $machine + @("/OUT:$exe") + $objects + @("$obj\DiskScout.res") + $libs)
+        $objectOf = { param($source) Join-Path $obj ([IO.Path]::GetFileNameWithoutExtension($source) + '.obj') }
+        $coreObjects = @($coreSources | ForEach-Object { & $objectOf $_ })
+        $appObjects = @($appSources | ForEach-Object { & $objectOf $_ })
 
-        & (Join-Path $here 'tools\check-imports.ps1') -Exe $exe -Dumpbin (Get-Command dumpbin.exe).Source
-        if ($LASTEXITCODE -ne 0) { throw "Import check failed for $exe" }
+        # The app, then two console programs built on the same core: the tests, and a
+        # command-line scan (tests\scan_check.cpp).
+        $exe = Join-Path $out 'DiskScout.exe'
+        Invoke-Tool 'link.exe' ($linkFlags + $machine + @("/OUT:$exe") + $appObjects + $coreObjects + @("$obj\DiskScout.res") + $libs)
+        $consoleFlags = $linkFlags -replace '^/SUBSYSTEM:WINDOWS,6.01$', '/SUBSYSTEM:CONSOLE,6.01'
+        $scanCheck = Join-Path $out 'scan_check.exe'
+        Invoke-Tool 'link.exe' ($consoleFlags + $machine + @("/OUT:$scanCheck", (& $objectOf 'scan_check.cpp')) + $coreObjects + $libs)
+        $tests = Join-Path $out 'tests.exe'
+        Invoke-Tool 'link.exe' ($consoleFlags + $machine + @("/OUT:$tests", (& $objectOf 'tests.cpp')) + $coreObjects + $libs)
+
+        foreach ($checked in @($exe, $scanCheck)) {
+            & (Join-Path $here 'tools\check-imports.ps1') -Exe $checked -Dumpbin (Get-Command dumpbin.exe).Source
+            if ($LASTEXITCODE -ne 0) { throw "Import check failed for $checked" }
+        }
+        if (-not $NoTests) {
+            Write-Host "Running tests ($target)..."
+            & $tests
+            if ($LASTEXITCODE -ne 0) { throw "Tests failed ($target)" }
+        }
         $built += $exe
 
         # Restore the original environment before the next architecture.

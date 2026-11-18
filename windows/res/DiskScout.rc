@@ -8,51 +8,52 @@ IDI_APP ICON "app.ico"
 
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "DiskScout.manifest"
 
-// Items that aren't built yet are greyed out; later milestones enable them.
+// Every item starts enabled: the window greys out and renames items as it opens each menu
+// (WM_INITMENUPOPUP), and adds the drives to Go. Disabled items would block their shortcuts.
 IDR_MAINMENU MENU
 BEGIN
     POPUP "&File"
     BEGIN
-        MENUITEM "&Open\tEnter",                    IDM_OPEN, GRAYED
-        MENUITEM "Show in &Explorer\tCtrl+E",       IDM_SHOW_IN_EXPLORER, GRAYED
-        MENUITEM "&Copy Path\tCtrl+Shift+C",        IDM_COPY_PATH, GRAYED
+        MENUITEM "&Open\tEnter",                    IDM_OPEN
+        MENUITEM "Show in &Explorer\tCtrl+E",       IDM_SHOW_IN_EXPLORER
+        MENUITEM "&Copy Path\tCtrl+Shift+C",        IDM_COPY_PATH
         MENUITEM SEPARATOR
         MENUITEM "E&xit\tAlt+F4",                   IDM_EXIT
     END
     POPUP "&Go"
     BEGIN
-        MENUITEM "&Back\tAlt+Left",                 IDM_BACK, GRAYED
-        MENUITEM "&Forward\tAlt+Right",             IDM_FORWARD, GRAYED
-        MENUITEM "&Enclosing Folder\tAlt+Up",       IDM_ENCLOSING_FOLDER, GRAYED
+        MENUITEM "&Back\tAlt+Left",                 IDM_BACK
+        MENUITEM "&Forward\tAlt+Right",             IDM_FORWARD
+        MENUITEM "&Enclosing Folder\tAlt+Up",       IDM_ENCLOSING_FOLDER
         MENUITEM SEPARATOR
-        MENUITEM "&Home\tAlt+Home",                 IDM_HOME, GRAYED
+        MENUITEM "&Home\tAlt+Home",                 IDM_HOME
         MENUITEM SEPARATOR
-        MENUITEM "&Type a Path…\tCtrl+L",           IDM_TYPE_PATH, GRAYED
-        MENUITEM "C&hoose Folder…",                 IDM_CHOOSE_FOLDER, GRAYED
+        MENUITEM "&Type a Path…\tCtrl+L",           IDM_TYPE_PATH
+        MENUITEM "C&hoose Folder…",                 IDM_CHOOSE_FOLDER
         MENUITEM SEPARATOR
-        MENUITEM "&Refresh\tF5",                    IDM_REFRESH, GRAYED
+        MENUITEM "&Refresh\tF5",                    IDM_REFRESH
     END
     POPUP "&Sizes"
     BEGIN
-        MENUITEM "&Calculate Sizes\tCtrl+K",        IDM_CALCULATE, GRAYED
-        MENUITEM "&Recalculate Everything Here\tCtrl+Shift+K", IDM_RECALCULATE_ALL, GRAYED
+        MENUITEM "&Calculate Sizes\tCtrl+K",        IDM_CALCULATE
+        MENUITEM "&Recalculate Everything Here\tCtrl+Shift+K", IDM_RECALCULATE_ALL
         MENUITEM SEPARATOR
-        MENUITEM "&Auto-calculate",                 IDM_AUTO_CALCULATE, GRAYED
+        MENUITEM "&Auto-calculate",                 IDM_AUTO_CALCULATE
         POPUP "&Depth"
         BEGIN
-            MENUITEM "&1 level",                    IDM_DEPTH_1, GRAYED
-            MENUITEM "&2 levels",                   IDM_DEPTH_2, GRAYED
-            MENUITEM "&3 levels",                   IDM_DEPTH_3, GRAYED
-            MENUITEM "&4 levels",                   IDM_DEPTH_4, GRAYED
-            MENUITEM "&5 levels",                   IDM_DEPTH_5, GRAYED
-            MENUITEM "&6 levels",                   IDM_DEPTH_6, GRAYED
+            MENUITEM "&1 level",                    IDM_DEPTH_1
+            MENUITEM "&2 levels",                   IDM_DEPTH_2
+            MENUITEM "&3 levels",                   IDM_DEPTH_3
+            MENUITEM "&4 levels",                   IDM_DEPTH_4
+            MENUITEM "&5 levels",                   IDM_DEPTH_5
+            MENUITEM "&6 levels",                   IDM_DEPTH_6
         END
         MENUITEM SEPARATOR
-        MENUITEM "&Forget Remembered Sizes",        IDM_FORGET_SIZES, GRAYED
+        MENUITEM "&Forget Remembered Sizes",        IDM_FORGET_SIZES
     END
     POPUP "&Help"
     BEGIN
-        MENUITEM "&Keyboard Shortcuts\tF1",         IDM_SHORTCUTS, GRAYED
+        MENUITEM "&Keyboard Shortcuts\tF1",         IDM_SHORTCUTS
         MENUITEM SEPARATOR
         MENUITEM "&About Disk Scout",               IDM_ABOUT
     END

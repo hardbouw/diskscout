@@ -2,7 +2,9 @@
 
 The native Windows app: C++ and the plain Win32 API, with the C/C++ runtime linked in, so a single `DiskScout.exe` runs on Windows 7 SP1 to 11 with nothing else installed (no .NET, no Visual C++ redistributable, no WebView2, no Python). The design and milestones are in [WINDOWS_PLAN.md](../WINDOWS_PLAN.md).
 
-**Status: W0 (toolchain and skeleton) is done.** The app opens an empty window with the menu bar; folders and sizes come in W1 to W3. Until then, the usable Windows version is the WebView2 wrapper in [`webview2/`](webview2/).
+**Status: in progress.** W0 and W1 are done; the window (W2), calculating (W3) and most of dark mode (W8) work; polish, install and release (W4 to W7) are still to do. See the notes under each milestone in the plan. Until the native app is finished, the WebView2 wrapper in [`webview2/`](webview2/) stays.
+
+To try it: build, then run `windows\build\x64\DiskScout.exe` (or `x86`), optionally with a folder as the argument. It keeps its settings and remembered sizes in `%LOCALAPPDATA%\DiskScout`, shared with `py app.py`.
 
 ## Build
 
@@ -27,8 +29,9 @@ This builds `windows\build\x64\DiskScout.exe` and `windows\build\x86\DiskScout.e
 | --- | --- |
 | `build.ps1` | Finds the v143 tools with `vswhere`, then runs `cl`, `rc` and `link` for each architecture and checks the imports. There's no `.vcxproj`: VS 2026 would offer to retarget it to v145. |
 | `res/` | Manifest (common controls 6, DPI awareness, `asInvoker`, supported Windows versions), menus, keyboard shortcuts and version information. The icon is `app.ico`. |
-| `src/main.cpp` | Startup and the message loop. |
-| `src/win7.*` | Runtime lookup of newer functions, and safe DLL loading. |
-| `src/ui/` | The window (`main_window`) and DPI helpers (`dpi`). |
-| `tools/` | The import check and its allowlist. |
+| `src/main.cpp` | Startup, one window at a time, and the message loop. |
+| `src/core/` | Everything without a window: reading folders with file IDs (`winfs`), path rules that match `app.py`'s cache keys (`paths`), the cache and its JSON (`cache`, `json`), the scanner (`scan`), listing (`listing`), settings, wording (`format`), and runtime lookup of newer functions with safe DLL loading (`win7`). |
+| `src/ui/` | The window and its model (`main_window`), table (`file_list`), sidebar, path bar, shell calls (`shell`), colours and dark mode (`theme`), DPI helpers and dialogs. |
+| `tests/` | `tests.cpp` (run by `build.ps1`) and `scan_check.cpp`, a command-line scan: `scan_check.exe <folder> [--depth N] [--json]`. |
+| `tools/` | The import check and its allowlist, and `compare_with_web.py`, which checks the native scanner's totals against `app.py`'s on real folders. |
 | `webview2/` | The earlier WebView2 wrapper around the web version, kept until the native app replaces it (W7). |

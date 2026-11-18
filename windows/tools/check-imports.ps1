@@ -31,9 +31,10 @@ $ErrorActionPreference = 'Stop'
 $listFile = Join-Path $PSScriptRoot 'allowed-imports.txt'
 
 $allowed = @{}
-foreach ($line in Get-Content $listFile) {
-    $entry = ($line -replace '#.*$', '').Trim()
-    if ($entry) { $allowed[$entry.ToLowerInvariant()] = $true }
+foreach ($line in Get-Content $listFile -Encoding UTF8) {
+    # Lines starting with # are comments; "#" inside an entry is an ordinal (comctl32.dll!#345).
+    $entry = $line.Trim().TrimStart([char]0xFEFF)
+    if ($entry -and -not $entry.StartsWith('#')) { $allowed[$entry.ToLowerInvariant()] = $true }
 }
 
 $output = & $Dumpbin /nologo /imports $Exe

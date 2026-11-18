@@ -1,6 +1,6 @@
 #include "ui/dpi.h"
 
-#include "win7.h"
+#include "core/win7.h"
 
 namespace ds {
 namespace {
