@@ -98,8 +98,38 @@ enum ScoutError: LocalizedError {
     }
 }
 
+/// Settings shared by both panes.
 @MainActor
-final class AppModel: ObservableObject {
+final class ScoutSettings: ObservableObject {
+    static let maxDepth = 6
+
+    @Published var autoCalculate: Bool {
+        didSet {
+            UserDefaults.standard.set(autoCalculate, forKey: "autoCalculate")
+            if autoCalculate { onAutoCalculateOn?() }
+        }
+    }
+    @Published var depth: Int {
+        didSet { UserDefaults.standard.set(depth, forKey: "depth") }
+    }
+    var onAutoCalculateOn: (() -> Void)?
+
+    init() {
+        let defaults = UserDefaults.standard
+        autoCalculate = defaults.object(forKey: "autoCalculate") as? Bool ?? true
+        let savedDepth = defaults.integer(forKey: "depth")
+        depth = (1...Self.maxDepth).contains(savedDepth) ? savedDepth : 3
+    }
+}
+
+enum PaneSide: String {
+    case left, right
+    var other: PaneSide { self == .left ? .right : .left }
+}
+
+/// One folder listing: its navigation history, entries, selection and size calculation.
+@MainActor
+final class PaneModel: ObservableObject {
     @Published private(set) var path = ""
     @Published private(set) var entries: [Entry] = []
     @Published private(set) var total: (bytes: Int64, at: Double)?
@@ -109,20 +139,23 @@ final class AppModel: ObservableObject {
     @Published private(set) var job: ScanSnapshot?
     @Published private(set) var canGoBack = false
     @Published private(set) var canGoForward = false
-    @Published private(set) var volumes: [Location] = []
-    @Published var autoCalculate: Bool {
+    @Published var selection = Set<Entry.ID>()
+    /// Shows names starting with "." (on by default: hidden folders often hold a lot of data).
+    @Published var showHidden: Bool {
         didSet {
-            UserDefaults.standard.set(autoCalculate, forKey: "autoCalculate")
-            if autoCalculate { autoTriedFor = nil; maybeAutoScan() }
+            UserDefaults.standard.set(showHidden, forKey: "showHidden.\(side.rawValue)")
+            refresh()
         }
     }
-    @Published var depth: Int {
-        didSet { UserDefaults.standard.set(depth, forKey: "depth") }
-    }
+    /// Set when Disk Scout selects items itself (new copies, a renamed item), so that
+    /// doesn't make this pane the active one.
+    var selectionChangedByApp = false
 
-    static let maxDepth = 6
-    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    let side: PaneSide
+    let settings: ScoutSettings
     let cache = SizeCache.shared
+    /// Called when this pane's size calculation ends, so the other pane can show the new sizes.
+    var onJobFinished: (() -> Void)?
 
     private var backStack: [String] = []
     private var forwardStack: [String] = []
@@ -130,34 +163,25 @@ final class AppModel: ObservableObject {
     private var pollTimer: Timer?
     private var autoTriedFor: String?
     private var browseToken = 0
-    private let scanQueue = DispatchQueue(label: "diskscout.scan", qos: .utility)
-    private var iconCache: [String: NSImage] = [:]
+    private let scanQueue: DispatchQueue
+    private var watcher: DispatchSourceFileSystemObject?
+    private var watchedPath: String?
+    private var refreshPending = false
 
-    init() {
-        let defaults = UserDefaults.standard
-        autoCalculate = defaults.object(forKey: "autoCalculate") as? Bool ?? true
-        let savedDepth = defaults.integer(forKey: "depth")
-        depth = (1...Self.maxDepth).contains(savedDepth) ? savedDepth : 3
-        cache.load()
-        refreshVolumes()
-        let workspace = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
-            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshVolumes() }
-            }
-        }
-        let last = defaults.string(forKey: "lastPath")
+    private var lastPathKey: String { side == .left ? "lastPath" : "lastPathRight" }
+
+    init(side: PaneSide, settings: ScoutSettings, fallback: String) {
+        self.side = side
+        self.settings = settings
+        scanQueue = DispatchQueue(label: "diskscout.scan.\(side.rawValue)", qos: .utility)
+        showHidden = UserDefaults.standard.object(forKey: "showHidden.\(side.rawValue)") as? Bool ?? true
+        let last = UserDefaults.standard.string(forKey: side == .left ? "lastPath" : "lastPathRight")
         var isDirectory: ObjCBool = false
         if let last, FileManager.default.fileExists(atPath: last, isDirectory: &isDirectory), isDirectory.boolValue {
             open(last, record: false)
         } else {
-            open(home, record: false)
+            open(fallback, record: false)
         }
-    }
-
-    var locations: [Location] {
-        [Location(name: "Home", path: home, symbol: "house"),
-         Location(name: "Computer", path: "/", symbol: "desktopcomputer")]
     }
 
     // MARK: Derived state
@@ -166,6 +190,15 @@ final class AppModel: ObservableObject {
     var hasMissingSizes: Bool { folderEntries.contains { $0.bytes == nil } }
     var jobIsActive: Bool { job?.isActive ?? false }
     var jobCoversHere: Bool { (job?.isActive ?? false) && (job?.covers(path) ?? false) }
+    /// Selects items without making this pane active.
+    func select(_ paths: Set<Entry.ID>) {
+        guard paths != selection else { return }
+        selectionChangedByApp = true
+        selection = paths
+    }
+
+    /// Selected paths, in listing order.
+    var selectedPaths: [String] { entries.filter { selection.contains($0.id) }.map(\.path) }
 
     func sizeLabel(for entry: Entry) -> String {
         if entry.kind == .folder && entry.bytes == nil {
@@ -189,7 +222,7 @@ final class AppModel: ObservableObject {
         if let job, job.path == path, case .failed(let message) = job.status { return message }
         let times = folderEntries.compactMap(\.sizedAt)
         guard let oldest = times.min() else {
-            return !folderEntries.isEmpty && !autoCalculate ? "Folder sizes aren't calculated yet." : ""
+            return !folderEntries.isEmpty && !settings.autoCalculate ? "Folder sizes aren't calculated yet." : ""
         }
         var text = hasMissingSizes
             ? "Some folder sizes are missing. Others calculated \(formatAge(oldest))."
@@ -212,15 +245,33 @@ final class AppModel: ObservableObject {
             forwardStack.removeAll()
         }
         updateHistoryFlags()
-        browseToken += 1
-        let token = browseToken
-        let cache = self.cache
-        loading = true
-        loadError = nil
+        if target != path {
+            // Never show (or let the user copy) the previous folder's items under the new name.
+            selection.removeAll()
+            entries = []
+            total = nil
+        }
         path = target
         autoTriedFor = nil
+        load()
+    }
+
+    /// Lists the folder again without touching history or the auto-calculate state,
+    /// for example after a file operation or a change made in Finder.
+    func refresh() { load() }
+
+    private func load() {
+        browseToken += 1
+        let token = browseToken
+        let target = path
+        let cache = self.cache
+        let includeHidden = showHidden
+        loading = true
+        loadError = nil
         Task.detached(priority: .userInitiated) {
-            let result = Result { try listDirectory(target, cache: cache) }
+            let result = Result {
+                try listDirectory(target, cache: cache).filter { includeHidden || !$0.name.hasPrefix(".") }
+            }
             let volume = Self.volumeInfo(for: target)
             let total = cache.get(target)
             await MainActor.run {
@@ -231,22 +282,19 @@ final class AppModel: ObservableObject {
                 switch result {
                 case .success(let list):
                     self.entries = list
-                    UserDefaults.standard.set(target, forKey: "lastPath")
+                    let present = Set(list.map(\.id))
+                    if !self.selection.isSubset(of: present) { self.select(self.selection.intersection(present)) }
+                    UserDefaults.standard.set(target, forKey: self.lastPathKey)
+                    self.watch(target)
                 case .failure(let error):
                     self.entries = []
+                    self.selection.removeAll()
                     self.loadError = error.localizedDescription
+                    self.stopWatching()
                 }
                 self.refreshJob()
                 if self.jobIsActive { self.startPolling() } else { self.maybeAutoScan() }
             }
-        }
-    }
-
-    func openEntry(_ entry: Entry) {
-        if entry.kind == .folder {
-            open(entry.path)
-        } else {
-            NSWorkspace.shared.open(URL(fileURLWithPath: entry.path))
         }
     }
 
@@ -273,15 +321,6 @@ final class AppModel: ObservableObject {
         canGoForward = !forwardStack.isEmpty
     }
 
-    func refreshVolumes() {
-        let urls = FileManager.default.mountedVolumeURLs(
-            includingResourceValuesForKeys: [.volumeNameKey], options: [.skipHiddenVolumes]) ?? []
-        volumes = urls.filter { $0.path != "/" }.map { url in
-            let name = (try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent
-            return Location(name: name, path: url.path, symbol: "externaldrive")
-        }
-    }
-
     nonisolated static func volumeInfo(for path: String) -> VolumeInfo? {
         let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
         guard let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: keys),
@@ -289,6 +328,49 @@ final class AppModel: ObservableObject {
         else { return nil }
         let available = values.volumeAvailableCapacityForImportantUsage ?? 0
         return VolumeInfo(total: Int64(total), available: available)
+    }
+
+    // MARK: Watching for changes
+
+    /// Relists the folder shortly after anything in it is added, removed or renamed,
+    /// whether by Disk Scout, Finder or another app.
+    private func watch(_ target: String) {
+        guard watchedPath != target else { return }
+        stopWatching()
+        let descriptor = Darwin.open(target, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: descriptor, eventMask: [.write, .delete, .rename, .link], queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // The folder itself was moved or deleted: watch it afresh on the next listing.
+                if source.data.contains(.delete) || source.data.contains(.rename) { self.stopWatching() }
+                self.scheduleRefresh()
+            }
+        }
+        source.setCancelHandler { close(descriptor) }
+        source.resume()
+        watcher = source
+        watchedPath = target
+    }
+
+    private func stopWatching() {
+        watcher?.cancel()
+        watcher = nil
+        watchedPath = nil
+    }
+
+    private func scheduleRefresh() {
+        guard !refreshPending else { return }
+        refreshPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.refreshPending = false
+                self.refresh()
+            }
+        }
     }
 
     // MARK: Scanning
@@ -304,7 +386,7 @@ final class AppModel: ObservableObject {
             return
         }
         currentJob?.cancel()
-        let job = ScanJob(path: target, depth: depth, force: force)
+        let job = ScanJob(path: target, depth: settings.depth, force: force)
         currentJob = job
         let cache = self.cache
         scanQueue.async { job.run(cache: cache) }
@@ -317,8 +399,13 @@ final class AppModel: ObservableObject {
         refreshJob()
     }
 
+    func autoCalculateTurnedOn() {
+        autoTriedFor = nil
+        maybeAutoScan()
+    }
+
     private func maybeAutoScan() {
-        guard autoCalculate, !loading, loadError == nil, !jobIsActive,
+        guard settings.autoCalculate, !loading, loadError == nil, !jobIsActive,
               autoTriedFor != path, hasMissingSizes else { return }
         autoTriedFor = path
         startScan(force: false)
@@ -342,12 +429,14 @@ final class AppModel: ObservableObject {
         if !jobIsActive {
             pollTimer?.invalidate()
             pollTimer = nil
+            onJobFinished?()
             // A scan of another folder just finished; now it's this folder's turn.
             if !wasCovering { maybeAutoScan() }
         }
     }
 
-    private func applyRememberedSizes() {
+    /// Shows sizes that a calculation (in this pane or the other one) has just remembered.
+    func applyRememberedSizes() {
         guard !loading else { return }
         let remembered = cache.children(of: path)
         var changed = false
@@ -365,33 +454,26 @@ final class AppModel: ObservableObject {
         if newTotal?.bytes != total?.bytes || newTotal?.at != total?.at { total = newTotal }
     }
 
-    // MARK: Helpers for views
+    func shutdown() {
+        currentJob?.cancel()
+        stopWatching()
+    }
+}
 
-    func icon(for entry: Entry) -> NSImage {
-        if let cached = iconCache[entry.path] { return cached }
-        let image = NSWorkspace.shared.icon(forFile: entry.path)
+/// Finder icons, shared by both panes.
+@MainActor
+enum IconCache {
+    private static var icons: [String: NSImage] = [:]
+
+    static func icon(for path: String) -> NSImage {
+        if let cached = icons[path] { return cached }
+        let image = NSWorkspace.shared.icon(forFile: path)
         image.size = NSSize(width: 16, height: 16)
-        iconCache[entry.path] = image
+        icons[path] = image
         return image
     }
 
-    func revealInFinder(_ paths: [String]) {
-        NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0) })
-    }
-
-    func copyPaths(_ paths: [String]) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(paths.joined(separator: "\n"), forType: .string)
-    }
-
-    func openFullDiskAccessSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-    func shutdown() {
-        currentJob?.cancel()
-        cache.save()
+    static func forget(_ path: String) {
+        icons[path] = nil
     }
 }

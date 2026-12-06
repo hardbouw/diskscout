@@ -1,6 +1,6 @@
 # Disk Scout
 
-Disk Scout is a small, read-only app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/) and an Android version in [`android/`](android/). Nothing is uploaded, and no version can delete or modify files.
+Disk Scout is a small app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/) and an Android version in [`android/`](android/). Nothing is uploaded. The web, Linux and Android versions are read-only; the native Mac app is also a dual-pane file manager that can copy, move, rename and trash files (it replaces FileCopier).
 
 ## Run it
 
@@ -15,6 +15,19 @@ This compiles the native SwiftUI app in [`macos/`](macos/) (it needs Xcode or th
 The app is signed ad hoc, not with a developer certificate. macOS may ask for access to folders such as Documents the first time it measures them. To measure protected folders such as Mail or Safari data, add Disk Scout under System Settings › Privacy & Security › Full Disk Access (use the **Allow Full Disk Access…** link in the app). After a rebuild, macOS may ask again.
 
 Extras in the native app: a sidebar with mounted volumes, Finder icons, a Modified column, right-click **Show in Finder**, **Copy Path** and **Calculate Size**, double-click to open files, and Go/Sizes menus with shortcuts (`⌘[` `⌘]` back/forward, `⌘↑` enclosing folder, `⌘K` calculate, `⇧⌘K` recalculate everything). Sizes use decimal units, as Finder does.
+
+#### Dual-pane file manager (Mac app)
+
+The Mac app includes everything from the retired **FileCopier** app (its copy engine and copy queue were merged in on 2026-12-06).
+
+- **View › Dual Pane** (`⇧⌘2`, or the split button in the toolbar) shows two folders side by side. The active pane has a green bar along its top; click a pane, or press `Tab` (or `⌃Tab`), to switch. The sidebar, toolbar and Go menu act on the active pane. **File › Swap Panes** (`⌘U`) swaps the two folders, and **View › Show Same Folder in Other Pane** (`⌥⌘=`) lines them up.
+- **File › Copy to Other Pane** (`F5`) and **Move to Other Pane** (`F6`), the toolbar arrows, or right-click. **Drag and drop** works between the panes and with Finder both ways; hold `⌘` while dropping to move. **Edit › Copy** and **Paste** (`⌘C`, `⌘V`) work with Finder's clipboard; pasting into the same folder makes duplicates, as in Finder.
+- **Copy queue** (View › Copy Queue, `⌥⌘J`): every copy or move becomes a job that runs in turn, with progress, speed and time left, and the status of every file (filter by Remaining, Copied or Issues). **Pause** stops between chunks; **Retry Failed Items** puts failed or cancelled files back in line; quitting asks first while work is left. When the panel is hidden, a bar under the panes shows the running job.
+- **If an item exists** (File menu or the queue panel): **Ask Each Time** (default), **Skip Existing**, **Replace Existing** or **Keep Both**. Folders with the same name are always merged and the choice applies to the files inside; Keep Both on a folder copies it under a new name (`Photos 2`). Replace overwrites the existing file.
+- Copies are written under a hidden temporary name and renamed into place only when complete, so a stopped copy never leaves a half-written file. On the same APFS volume files are cloned (instant, no extra space). Moves on one volume are a single rename; across volumes the original is removed only after its copy is in place. Free space is checked before starting, and the Mac doesn't sleep while a job runs.
+- **New Folder…** (`⇧⌘N`), **Rename…** (`F2`) and **Move to Trash** (`⌘⌫`). `Return` opens the selection, `⌫` goes to the enclosing folder, **Go › Go to Folder…** (`⇧⌘G`) takes a typed path (`~` works), and **View › Hidden Files** (`⇧⌘.`) hides or shows names starting with a dot, per pane. Desktop, Documents, Downloads and Applications are in the sidebar and the Go menu.
+- Panes refresh by themselves when files change, in Disk Scout or in Finder, and remembered folder sizes are carried along with copied, moved and renamed folders.
+- On most Macs the function keys need `fn` (`fn F5`) unless *Use F1, F2, etc. keys as standard function keys* is on in System Settings › Keyboard.
 
 ### Native Linux app
 

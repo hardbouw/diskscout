@@ -101,6 +101,35 @@ final class SizeCache: @unchecked Sendable {
         }
     }
 
+    /// Forgets a folder's size and everything remembered inside it.
+    func remove(_ path: String) {
+        let (parent, name) = splitPath(path)
+        let prefix = path == "/" ? "/" : path + "/"
+        lock.lock(); defer { lock.unlock() }
+        data[parent]?[name] = nil
+        for key in Array(data.keys) where key == path || key.hasPrefix(prefix) {
+            data[key] = nil
+        }
+    }
+
+    /// Remembers what is known about `source` (and inside it) under `destination` too,
+    /// after a copy, or instead of it, after a move or rename.
+    func transfer(_ source: String, to destination: String, keepSource: Bool) {
+        guard source != "/", source != destination else { return }
+        let (sourceParent, sourceName) = splitPath(source)
+        let (destinationParent, destinationName) = splitPath(destination)
+        let prefix = source + "/"
+        lock.lock(); defer { lock.unlock() }
+        if let value = data[sourceParent]?[sourceName] {
+            data[destinationParent, default: [:]][destinationName] = value
+            if !keepSource { data[sourceParent]?[sourceName] = nil }
+        }
+        for key in Array(data.keys) where key == source || key.hasPrefix(prefix) {
+            data[destination + key.dropFirst(source.count)] = data[key]
+            if !keepSource { data[key] = nil }
+        }
+    }
+
     func load() {
         guard let raw = try? Data(contentsOf: fileURL),
               let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
