@@ -39,6 +39,7 @@ import app.diskscout.data.Access
 import app.diskscout.ui.AppsScreen
 import app.diskscout.ui.AppsViewModel
 import app.diskscout.ui.BrandBar
+import app.diskscout.ui.DualPaneScreen
 import app.diskscout.ui.DiskScoutTheme
 import app.diskscout.ui.FilesScreen
 import app.diskscout.ui.FilesViewModel
@@ -67,7 +68,12 @@ private enum class Tab(val label: String, @DrawableRes val icon: Int) {
 @Composable
 private fun DiskScoutRoot() {
     val context = LocalContext.current
-    val filesVm: FilesViewModel = viewModel()
+    val app = context.diskScout
+    val filesVm: FilesViewModel = viewModel(key = "left")
+    val rightVm: FilesViewModel = viewModel(key = "right")
+    remember { filesVm.attach("left"); rightVm.attach("right"); true }
+    var dualPane by remember { mutableStateOf(app.settings.dualPane) }
+    val setDualPane: (Boolean) -> Unit = { on -> dualPane = on; app.settings.dualPane = on }
     val appsVm: AppsViewModel = viewModel()
     val overviewVm: OverviewViewModel = viewModel()
     val snackbar = remember { SnackbarHostState() }
@@ -86,15 +92,26 @@ private fun DiskScoutRoot() {
         mutableIntStateOf(if (hasAllFiles) Tab.FILES.ordinal else Tab.OVERVIEW.ordinal)
     }
 
-    val legacyStoragePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    val legacyStoragePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hasAllFiles = Access.hasAllFiles(context)
+    }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // The first time something is queued, ask to show copy progress as a notification.
+    val onQueued: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= 33 && !app.settings.askedNotifications) {
+            app.settings.askedNotifications = true
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     val message: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
     val grantAllFiles: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Access.openAllFilesSettings(context)) message("Couldn't open the All files access settings.")
         } else {
-            legacyStoragePermission.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+            // Android 8-10: reading and (for copies, moves and new folders) writing.
+            legacyStoragePermission.launch(
+                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
+            )
         }
     }
     val grantUsage: () -> Unit = {
@@ -136,7 +153,11 @@ private fun DiskScoutRoot() {
                     onOpenFiles = { tab = Tab.FILES.ordinal },
                     onOpenApps = { tab = Tab.APPS.ordinal },
                 )
-                Tab.FILES -> FilesScreen(filesVm, hasAllFiles, grantAllFiles, message)
+                Tab.FILES -> if (dualPane && hasAllFiles) {
+                    DualPaneScreen(filesVm, rightVm, onSinglePane = { setDualPane(false) }, onMessage = message, onQueued = onQueued)
+                } else {
+                    FilesScreen(filesVm, hasAllFiles, grantAllFiles, message, onDualPane = { setDualPane(true) })
+                }
                 Tab.APPS -> AppsScreen(appsVm, hasUsage, grantUsage)
             }
         }

@@ -569,6 +569,9 @@ struct MainToolbar: ToolbarContent {
                 }
                 .help("Swap the folders in the two panes (⌘U)")
             }
+            Button { workspace.requestNewFolder() } label: { Label("New Folder", systemImage: "folder.badge.plus") }
+                .disabled(model.loadError != nil || model.path.isEmpty)
+                .help("Make a new folder in the active pane's folder (⇧⌘N)")
             Button { model.reload() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .help("Refresh this folder")
             Toggle(isOn: $settings.autoCalculate) {

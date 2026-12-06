@@ -59,6 +59,40 @@ class SizeCache(private val file: File) {
         }
     }
 
+    /** Forgets a folder's size and everything remembered inside it. */
+    fun remove(path: String) {
+        val (parent, name) = split(path)
+        synchronized(lock) {
+            ensureLoaded()
+            data[parent]?.remove(name)
+            data.keys.removeAll { it == path || it.startsWith("$path/") }
+        }
+    }
+
+    /**
+     * Remembers what is known about [source] (and inside it) under [destination] too,
+     * after a copy, or instead of it, after a move or rename.
+     */
+    fun transfer(source: String, destination: String, keepSource: Boolean) {
+        if (source == "/" || source == destination) return
+        val (sourceParent, sourceName) = split(source)
+        val (destinationParent, destinationName) = split(destination)
+        synchronized(lock) {
+            ensureLoaded()
+            data[sourceParent]?.get(sourceName)?.let { value ->
+                data.getOrPut(destinationParent) { HashMap() }[destinationName] = value.copyOf()
+                if (!keepSource) data[sourceParent]?.remove(sourceName)
+            }
+            val inside = data.keys.filter { it == source || it.startsWith("$source/") }
+            for (key in inside) {
+                val children = data[key] ?: continue
+                data[destination + key.removePrefix(source)] =
+                    HashMap(children.mapValues { it.value.copyOf() })
+                if (!keepSource) data.remove(key)
+            }
+        }
+    }
+
     fun clear() {
         synchronized(lock) {
             data = HashMap()

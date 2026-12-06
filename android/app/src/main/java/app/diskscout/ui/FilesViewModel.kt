@@ -15,6 +15,7 @@ import app.diskscout.data.ScanStatus
 import app.diskscout.data.Sized
 import app.diskscout.data.Storage
 import app.diskscout.data.Volume
+import app.diskscout.copy.Copies
 import app.diskscout.diskScout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,6 +40,12 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
     var auto by mutableStateOf(settings.auto); private set
     var depth by mutableStateOf(settings.depth); private set
     var sortByName by mutableStateOf(settings.sortByName); private set
+    var selection by mutableStateOf<Set<String>>(emptySet()); private set
+    var showHidden by mutableStateOf(true); private set
+
+    /** "left" or "right": which pane this is, for its remembered folder and settings. */
+    var side = "left"; private set
+    private var attached = false
 
     private val history = ArrayList<String>()
     private var autoTriedFor: String? = null
@@ -53,6 +60,14 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
     val canGoBack: Boolean get() = history.isNotEmpty()
 
     init {
+        // Relist when a copy or move ends, in case it touched this folder.
+        viewModelScope.launch {
+            var first = true
+            app.copies.changes.collect {
+                if (!first && path != null && !loading) refresh()
+                first = false
+            }
+        }
         viewModelScope.launch {
             var wasCovering = false
             scanner.state.collect { latest ->
@@ -68,6 +83,13 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun attach(side: String) {
+        if (attached) return
+        attached = true
+        this.side = side
+        showHidden = settings.showHidden(side)
+    }
+
     /** Called once the app can read shared storage. */
     fun start() {
         if (path != null) {
@@ -76,7 +98,10 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             volumes = withContext(Dispatchers.IO) { Storage.volumes(getApplication()) }
-            volumes.firstOrNull()?.let { browse(it.path, push = false) }
+            val saved = settings.path(side)
+                ?.let { runCatching { File(it).canonicalPath }.getOrNull() }
+                ?.takeIf { File(it).isDirectory && Storage.volumeFor(it, volumes) != null }
+            (saved ?: volumes.firstOrNull()?.path)?.let { browse(it, push = false) }
         }
     }
 
@@ -87,15 +112,26 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         error = null
         autoTriedFor = null
         if (push && previous != null && previous != target) history.add(previous)
+        if (previous != target) {
+            // Never show (or let anyone copy) the previous folder's items under the new name.
+            entries = emptyList()
+            selection = emptySet()
+            total = null
+        }
         path = target
+        settings.setPath(side, target)
+        val includeHidden = showHidden
         viewModelScope.launch {
             try {
                 val (list, newVolumes) = withContext(Dispatchers.IO) {
-                    FileBrowser.list(target, cache) to Storage.volumes(getApplication())
+                    FileBrowser.list(target, cache).filter { includeHidden || !it.name.startsWith(".") } to
+                        Storage.volumes(getApplication())
                 }
                 if (token != browseToken) return@launch
                 volumes = newVolumes
                 entries = list
+                val present = list.mapTo(HashSet()) { it.path }
+                if (!present.containsAll(selection)) selection = selection.filterTo(HashSet()) { it in present }
                 total = withContext(Dispatchers.IO) { cache.get(target) }
                 loading = false
                 if (!jobIsActive()) maybeAutoScan()
@@ -122,6 +158,84 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refresh() {
         path?.let { browse(it, push = false) }
+    }
+
+    // Selection and simple file operations
+
+    fun toggle(target: String) {
+        selection = if (target in selection) selection - target else selection + target
+    }
+
+    fun selectAll() { selection = entries.mapTo(HashSet()) { it.path } }
+    fun clearSelection() { selection = emptySet() }
+    fun select(paths: Set<String>) { selection = paths }
+
+    /** Selected paths, in the order they're shown. */
+    fun selectedPaths(): List<String> = sorted().map { it.path }.filter { it in selection }
+
+    fun selectedBytes(): Long = entries.filter { it.path in selection && it.kind != Kind.FOLDER }.sumOf { it.bytes ?: 0L }
+
+    fun updateShowHidden(value: Boolean) {
+        showHidden = value
+        settings.setShowHidden(side, value)
+        refresh()
+    }
+
+    /** Renames an item. Returns an error message, or null when it worked. */
+    suspend fun rename(target: String, newName: String): String? {
+        val name = newName.trim()
+        nameProblem(name)?.let { return it }
+        val parent = File(target).parent ?: return "This item can't be renamed."
+        if (name == File(target).name) return null
+        val destination = "$parent/$name"
+        val error = withContext(Dispatchers.IO) {
+            if (Copies.exists(destination) && !name.equals(File(target).name, ignoreCase = true)) {
+                "\u201C$name\u201D is already taken."
+            } else {
+                try {
+                    android.system.Os.rename(target, destination)
+                    cache.transfer(target, destination, keepSource = false)
+                    cache.save()
+                    null
+                } catch (failure: Exception) {
+                    "Couldn't rename: ${failure.message}"
+                }
+            }
+        }
+        if (error == null) {
+            refresh()
+            selection = setOf(destination)
+        }
+        return error
+    }
+
+    /** Makes a folder in the current folder. Returns an error message, or null when it worked. */
+    suspend fun newFolder(newName: String): String? {
+        val folder = path ?: return "No folder is open."
+        val name = newName.trim()
+        nameProblem(name)?.let { return it }
+        val destination = "$folder/$name"
+        val error = withContext(Dispatchers.IO) {
+            if (Copies.exists(destination)) "\u201C$name\u201D is already taken."
+            else try {
+                android.system.Os.mkdir(destination, "775".toInt(8))
+                cache.put(destination, 0L, System.currentTimeMillis())
+                null
+            } catch (failure: Exception) {
+                "Couldn't make the folder: ${failure.message}"
+            }
+        }
+        if (error == null) {
+            refresh()
+            selection = setOf(destination)
+        }
+        return error
+    }
+
+    private fun nameProblem(name: String): String? = when {
+        name.isEmpty() -> "Type a name."
+        name == "." || name == ".." || name.contains('/') -> "Names can't be \u201C.\u201D or \u201C..\u201D, or contain \u201C/\u201D."
+        else -> null
     }
 
     private fun applySizes() {

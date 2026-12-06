@@ -130,7 +130,7 @@ fun BrandBar(modifier: Modifier = Modifier) {
                 .background(Palette.green),
         )
         Spacer(Modifier.width(8.dp))
-        Text("LOCAL & READ-ONLY", style = mono(10, Color(0xFFB7C0B7)), letterSpacing = 0.8.sp)
+        Text("LOCAL · NO INTERNET", style = mono(10, Color(0xFFB7C0B7)), letterSpacing = 0.8.sp)
     }
 }
 

@@ -1,11 +1,11 @@
 # Disk Scout for Android
 
-A small, read-only app for finding what's using the storage on your Android phone — the Android sibling of the Disk Scout Mac app in the folder above. It never deletes, moves or uploads anything, and it has no internet permission.
+A small app for finding what's using the storage on your Android phone, and a dual-pane file manager for copying and moving files — the Android sibling of the Disk Scout Mac app in the folder above. It replaces the retired FileCopier Android app. It only changes files when you ask it to (copy, move, rename, new folder), never deletes anything, and has no internet permission.
 
 It has three tabs:
 
 - **Overview**: used / free / total for the phone's storage (and any SD card). With Usage access, **Calculate what's using it** breaks it down into apps, images, videos, audio, other files and system. Also shows which permissions are on.
-- **Files**: browse shared storage (`/storage/emulated/0`, SD cards) with sizes, a size bar per row and the folder's total in the header. Sort by size (default) or name. Tap a file to open it in another app; the **⋮** menu has **Show in Files app** and **Copy path**.
+- **Files**: browse shared storage (`/storage/emulated/0`, SD cards) with sizes, a size bar per row and the folder's total in the header. Sort by size (default) or name. Tap a file to open it in another app; the **⋮** menu has **Show in Files app**, **Copy path** and **Rename…**. **+ New folder** makes a folder here; **◫ Dual pane** switches to two panes (below).
 - **Apps**: tap **Calculate app sizes** to see each installed app's size, split into app, data and cache, sortable by total, data, cache, app or name. Tap an app to open its Android App info page.
 
 Nothing is calculated when the app starts; each tab has a button for it. Folder sizes work like the Mac app:
@@ -15,6 +15,16 @@ Nothing is calculated when the app starts; each tab has a button for it. Folder 
 - One calculation runs at a time in the background, with progress and a **Stop** button. Symbolic links aren't followed, hard-linked files are counted once, and scans stay on one volume.
 - Sizes are remembered on the phone (`files/sizes.json` in the app's private storage, entries older than 30 days are dropped), with "calculated X min ago" and **Recalculate**. Automatic calculations reuse subfolder totals from the last 15 minutes. **Go to… › Forget remembered sizes** clears them.
 
+## Dual pane (copy and move)
+
+Merged from the retired FileCopier app on 2026-12-06. **Files › ◫ Dual pane** shows two folders: side by side on a tablet or in landscape, one above the other on a phone. Tap a pane to make it active (green border). Tap a folder to open it, tap a file or long-press anything to select it; the ⋮ menu has **Select all**.
+
+- **Copy ↓ / Move ↓** sends the active pane's selection to the other pane's folder (the arrow shows the direction). **Swap** swaps the two folders. Each pane has **↑**, a location menu (volumes, Downloads, DCIM…, **Same folder as other pane**, **Type a path…**), **+** for a new folder, and a ⋮ menu with **Rename…**, **Calculate sizes**, **Refresh**, **Show hidden files** and **Sort**.
+- **If it exists**: **Ask each time** (default), **Skip**, **Replace** or **Keep both**. Folders with the same name are merged and the choice applies to the files inside.
+- **Queue**: every copy or move is a job that runs in turn, with byte progress, speed and time left, and the status of each file (All, Remaining, Done, Issues). **Pause/Resume**, **Cancel**, **Retry** for failed or cancelled files, **Clear finished**. A strip under the panes shows the running job.
+- Copies are written under a temporary name and renamed into place only when complete. Moves on one volume are a single rename; across volumes (phone ↔ SD card) the original is removed only after its copy is in place. Free space is checked first. Jobs keep running in the background with a progress notification (a foreground service with a wake lock), so the phone can be locked.
+- The panes and remembered folder sizes follow along after a copy, move or rename. **◧ Single pane** goes back to the one-pane view.
+
 ## Permissions
 
 The app walks you through both on first use; each card has a button that opens the right Settings page.
@@ -22,9 +32,10 @@ The app walks you through both on first use; each card has a button that opens t
 | Permission | What it's for | Where to turn it on |
 | --- | --- | --- |
 | **All files access** (`MANAGE_EXTERNAL_STORAGE`) | Reading folder contents and file sizes on shared storage | Settings › Apps › Special app access › All files access › Disk Scout |
+| **Notifications** (`POST_NOTIFICATIONS`, Android 13+) | Showing copy progress while the app is in the background; asked the first time something is queued | Settings › Apps › Disk Scout › Notifications |
 | **Usage access** (`PACKAGE_USAGE_STATS`) | Per-app sizes through `StorageStatsManager`, and the Overview breakdown | Settings › Apps › Special app access › Usage data access › Disk Scout (Samsung: Settings › Security and privacy › More privacy settings › Usage data access) |
 
-Android asks for "manage" access, but Disk Scout only reads. On Android 8–10 the app asks for the ordinary storage permission instead of All files access.
+Browsing and sizes only read. Copy, move, rename and new folder write to shared storage, so dual pane mode needs All files access. On Android 8–10 the app asks for the ordinary storage permissions (read and write) instead. The copy queue also uses `FOREGROUND_SERVICE_DATA_SYNC` and `WAKE_LOCK`, which need no setting.
 
 If a switch is greyed out with **Restricted setting** (Android 13+ does this for apps installed from a file rather than adb or a store): open Settings › Apps › Disk Scout, tap **⋮** › **Allow restricted settings**, then try again.
 
@@ -50,7 +61,7 @@ Release builds are signed with the app's own key, `android/release.jks`, whose p
 
 A debug build and a release build are signed with different keys, so switching from one to the other also needs an uninstall first (`adb uninstall app.diskscout`), which resets the app's permissions and remembered sizes.
 
-If Gradle can't find Java, point it at Android Studio's bundled JDK:
+The copy engine (`copy/Engine.java`) is Java, which needs a full JDK with `jlink`. If Gradle can't find Java, or fails with *jlink executable … does not exist*, point it at Android Studio's bundled JDK:
 
 ```bash
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"

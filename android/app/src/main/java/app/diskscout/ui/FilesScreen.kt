@@ -55,8 +55,16 @@ import java.io.File
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FilesScreen(vm: FilesViewModel, hasAccess: Boolean, onGrant: () -> Unit, onMessage: (String) -> Unit) {
+fun FilesScreen(
+    vm: FilesViewModel,
+    hasAccess: Boolean,
+    onGrant: () -> Unit,
+    onMessage: (String) -> Unit,
+    onDualPane: () -> Unit,
+) {
     val context = LocalContext.current
+    var nameAsk by remember { mutableStateOf<NameAsk?>(null) }
+    nameAsk?.let { ask -> NameDialog(ask, onDone = { nameAsk = null }, onMessage = onMessage) }
     LaunchedEffect(hasAccess) { if (hasAccess) vm.start() }
     BackHandler(enabled = vm.canGoBack) { vm.back() }
 
@@ -74,7 +82,7 @@ fun FilesScreen(vm: FilesViewModel, hasAccess: Boolean, onGrant: () -> Unit, onM
     val coversHere = vm.jobCoversHere()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
-        item { Controls(vm) }
+        item { Controls(vm, onNewFolder = { nameAsk = NameAsk.NewFolder(vm) }, onDualPane = onDualPane) }
         item { Spacer(Modifier.height(12.dp)) }
         item { Breadcrumbs(vm) }
         item { Heading(vm) }
@@ -100,6 +108,7 @@ fun FilesScreen(vm: FilesViewModel, hasAccess: Boolean, onGrant: () -> Unit, onM
                         Opener.copyPath(context, entry.path)
                         onMessage("Path copied")
                     },
+                    onRename = { nameAsk = NameAsk.Rename(vm, entry.path) },
                 )
             }
         }
@@ -123,8 +132,8 @@ fun AllFilesPermissionCard(onGrant: () -> Unit) {
     PermissionCard(
         title = "Allow access to all files",
         why = "To add up folder sizes, Disk Scout needs to read the names and sizes of everything in your " +
-            "phone's shared storage (and SD card). It never changes, moves, uploads or deletes anything — " +
-            "the app has no internet permission at all.",
+            "phone's shared storage (and SD card). It only changes files when you ask it to: copy, move, " +
+            "rename or make a new folder. It never uploads anything — the app has no internet permission at all.",
         steps = if (modern) listOf(
             "Tap the button below. Android opens the \"All files access\" page for Disk Scout.",
             "Turn on \"Allow access to manage all files\".",
@@ -134,13 +143,13 @@ fun AllFilesPermissionCard(onGrant: () -> Unit) {
             "Choose \"Allow\" when Android asks about photos, media and files.",
         ),
         button = if (modern) "Open All files access" else "Allow storage access",
-        note = "Android's wording says \"manage\", but Disk Scout only reads.",
+        note = "Dual pane mode needs this access to copy and move files.",
         onGrant = onGrant,
     )
 }
 
 @Composable
-private fun Controls(vm: FilesViewModel) {
+private fun Controls(vm: FilesViewModel, onNewFolder: () -> Unit, onDualPane: () -> Unit) {
     Card {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,6 +158,11 @@ private fun Controls(vm: FilesViewModel) {
                 LocationPicker(vm, Modifier.weight(1f))
                 Spacer(Modifier.width(9.dp))
                 IconTileButton("↻") { vm.refresh() }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip("+ New folder", onClick = onNewFolder)
+                Chip("◫ Dual pane · copy & move", onClick = onDualPane)
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -411,6 +425,7 @@ private fun EntryRow(
     onOpenFile: () -> Unit,
     onShowInFiles: () -> Unit,
     onCopyPath: () -> Unit,
+    onRename: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val folder = entry.kind == Kind.FOLDER
@@ -504,6 +519,7 @@ private fun EntryRow(
                         onClick = { menu = false; onShowInFiles() },
                     )
                     DropdownMenuItem(text = { Text("Copy path") }, onClick = { menu = false; onCopyPath() })
+                    DropdownMenuItem(text = { Text("Rename…") }, onClick = { menu = false; onRename() })
                 }
             }
         }
