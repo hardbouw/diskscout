@@ -666,7 +666,7 @@ private data class Release(
 /** The changelog, newest first. Add a Release at the top for each new version. */
 private val changelog = listOf(
     Release(
-        "1.2", "December 2026", "Hardus Bouwer",
+        "1.2", "December 2026", "Reported by Arnold Muller",
         listOf(
             "Select all now turns into Select none, so a second press clears the selection",
         ),
