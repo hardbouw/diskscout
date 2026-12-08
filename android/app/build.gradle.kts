@@ -49,6 +49,25 @@ android {
     }
 }
 
+// After a build, copy the APK to a user-friendly name: "Disk Scout 1.2.apk" for release,
+// "Disk Scout 1.2 debug.apk" for debug, next to Gradle's own app-<type>.apk (which the
+// install tasks still use). Older friendly-named APKs in that folder are removed.
+val friendlyApkName = "Disk Scout ${android.defaultConfig.versionName}"
+listOf("debug", "release").forEach { type ->
+    val folder = layout.buildDirectory.dir("outputs/apk/$type")
+    val label = if (type == "release") friendlyApkName else "$friendlyApkName $type"
+    tasks.matching { it.name == "assemble" + type.replaceFirstChar(Char::uppercase) }.configureEach {
+        doLast {
+            val dir = folder.get().asFile
+            val built = File(dir, "app-$type.apk")
+            if (built.exists()) {
+                dir.listFiles { f -> f.name.startsWith("Disk Scout") && f.name.endsWith(".apk") }?.forEach { it.delete() }
+                built.copyTo(File(dir, "$label.apk"), overwrite = true)
+            }
+        }
+    }
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
