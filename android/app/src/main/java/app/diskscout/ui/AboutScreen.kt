@@ -25,6 +25,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,12 +57,12 @@ import app.diskscout.diskScout
 object AboutConfig {
     const val WEBSITE = "https://hbit.co.za"
     /** e.g. "you@example.com". Empty hides the e-mail button. */
-    const val EMAIL = ""
+    const val NAME = "Hardus Bouwer"
+    const val EMAIL = "apps@hbit.co.za"
     /** International number, digits only, e.g. "27821234567". Empty hides the WhatsApp button. */
     const val WHATSAPP = ""
-    /** One simple payment link (PayFast, SnapScan, Zapper, Patreon, Buy Me a Coffee…). Empty hides "Support". */
-    const val DONATE_URL = ""
-    const val DONATE_LABEL = "Give R100"
+    /** PayShap ID shown in the Donate popup (pay it from any South African banking app). */
+    const val PAYSHAP_ID = "0723755590@fnb"
     const val SPONSOR_URL = ""   // where "Become a sponsor" goes
     const val CUSTOM_APP_URL = "" // where "Need a custom app?" goes
 
@@ -66,20 +72,32 @@ object AboutConfig {
 
     /** Small icons, four to a row. Apps without an icon file show [OtherApp.glyph] on a coloured tile. */
     val apps: List<OtherApp> = listOf(
-        OtherApp("Disk Scout", "This app", R.drawable.app_diskscout),
-        OtherApp("DroidDeck", "Phone ↔ computer link", R.drawable.app_droiddeck),
-        OtherApp("Measurements", "Name to come", glyph = "📏", color = Color(0xFF6FA8FF)),
-        OtherApp("PhotoMark", "Edit and annotate photos", R.drawable.app_photomark),
-        OtherApp("ReaderDeck", "Reader", R.drawable.app_readerdeck),
-        OtherApp("Sonoff Dashboard", "Smart switch control", glyph = "⚡", color = Color(0xFFFFA94D)),
-        OtherApp("Image Preparer", "Product photo cut-outs", R.drawable.app_imagepreparer),
+        OtherApp("Disk Scout", "Find what fills your storage", R.drawable.app_diskscout, "Android, Mac, Linux",
+            "Shows which folders, files and apps use your storage, finds large files and duplicates so you can clean up, and copies and moves files in a dual-pane file manager. Everything stays on your device."),
+        OtherApp("DroidDeck", "Phone ↔ computer link", R.drawable.app_droiddeck, "Android, Mac, Linux",
+            "Links your Android phone to your computer: browse the phone's files in Finder or Nautilus, share the clipboard, mirror the screen and get your photos and apps, over your own network with no accounts or cloud."),
+        OtherApp("Measurements", "Name to come", glyph = "📏", color = Color(0xFF6FA8FF), about =
+            "A measurements app that's still being built. Its name and details are coming soon."),
+        OtherApp("PhotoMark", "Edit and annotate photos", R.drawable.app_photomark, "Mac, Android",
+            "Paste, drop or open a photo or screenshot, then crop, rotate and resize it, draw and add notes, remove the background, blur or hide private details, and export or copy the result. Laid out like Paint."),
+        OtherApp("ReaderDeck", "Fast PDF reader", R.drawable.app_readerdeck, "Android, Mac, Linux, Windows",
+            "A small, fast PDF reader built on PDFium, the engine used in Chrome, as a native app on every platform."),
+        OtherApp("Sonoff Dashboard", "Smart switch control", glyph = "⚡", color = Color(0xFFFFA94D), about =
+            "One dashboard to see and switch your Sonoff smart switches and plugs."),
+        OtherApp("Image Preparer", "Product photo cut-outs", R.drawable.app_imagepreparer, "Windows, Mac, Linux",
+            "Prepares product photos: removes the background, cleans the edges, positions and rotates the product, converts to black and white or colour, and exports an exact 600 × 450 PNG within a file-size limit. Works offline on your own computer."),
+        OtherApp("WatchDesk", "TV & movie tracker", R.drawable.app_watchdesk, "Mac, Android",
+            "Keeps track of the series and movies you watch: your library, watch history, episode progress, reminders and lists, with artwork and details from TVmaze, TMDB and others, kept in your own database."),
     )
 
     /** Paid apps for businesses, shown in their own section under the free ones. */
     val paidApps: List<OtherApp> = listOf(
-        OtherApp("ServiceDeck", "Field service and billing", R.drawable.app_servicedeck),
-        OtherApp("Toolify", "Construction tool management", R.drawable.app_toolify),
-        OtherApp("MailDeck", "Mail server and apps", R.drawable.app_maildeck),
+        OtherApp("ServiceDeck", "Field service and billing", R.drawable.app_servicedeck, "Web",
+            "For installation companies: jobs and field work, serialized equipment and stock, and job billing in one place. Built for wireless internet installers."),
+        OtherApp("Toolify", "Construction tool management", R.drawable.app_toolify, "Web",
+            "Tracks tools, consumables and rentals for construction and scaffolding: what is in the yard, on each site and out on hire, with deliveries, returns, transfers and purchases, and who did what."),
+        OtherApp("MailDeck", "Mail server and apps", R.drawable.app_maildeck, "Mac, Linux, Android",
+            "Your own mail server with smart sorting and spam filtering, and fast mail apps for your computer and phone."),
     )
 }
 
@@ -96,6 +114,10 @@ data class OtherApp(
     val name: String,
     val line: String,
     @DrawableRes val icon: Int? = null,
+    /** Where it runs, shown in the popup. */
+    val platforms: String = "",
+    /** One or two sentences for the popup: what it is and what it does. */
+    val about: String = "",
     val glyph: String = "",
     val color: Color = Palette.green,
     val url: String = "",
@@ -135,11 +157,13 @@ fun AboutScreen(onMessage: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Welcome(context, onMessage) }
-            if (AboutConfig.DONATE_URL.isNotEmpty()) item { Support(link) }
+            item { Support(link, onMessage) }
             item { Sponsors(link) }
             item { OtherApps(link) }
             item { PaidApps(link) }
             item { Contact(link) }
+            item { MadeByAi() }
+            item { Licences() }
         }
         CustomAppBar { link(AboutConfig.CUSTOM_APP_URL.ifEmpty { contactUri("I need a custom app") }) }
     }
@@ -194,18 +218,99 @@ private fun Welcome(context: Context, onMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun Support(link: (String) -> Unit) {
+private fun Support(link: (String) -> Unit, onMessage: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    if (open) DonateDialog(link, onMessage, onDismiss = { open = false })
     Card {
-        Column(Modifier.padding(18.dp)) {
-            Eyebrow("Support my work")
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "If Disk Scout saved you some space, a small gift keeps these apps free. No account needed.",
-                color = Palette.muted, fontSize = 13.sp, lineHeight = 19.sp,
-            )
-            Spacer(Modifier.height(12.dp))
-            ActionButton(AboutConfig.DONATE_LABEL, Modifier.fillMaxWidth(), glyph = "♥") { link(AboutConfig.DONATE_URL) }
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Eyebrow("Support my work")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "If Disk Scout saved you some space, a small gift keeps these apps free.",
+                    color = Palette.muted, fontSize = 13.sp, lineHeight = 19.sp,
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            DonateBadge { open = true }
         }
+    }
+}
+
+/** How to donate: PayShap ID (tap to copy) and a button to ask for bank details by e-mail. */
+@Composable
+private fun DonateDialog(link: (String) -> Unit, onMessage: (String) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Donate", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+        text = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Thank you! Pay any amount with PayShap from your banking app.",
+                    color = Palette.textSoft, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(16.dp))
+                PayShapMark()
+                Spacer(Modifier.height(12.dp))
+                Text("ShapID", style = mono(10, Palette.muted), letterSpacing = 1.2.sp)
+                Spacer(Modifier.height(4.dp))
+                val shape = RoundedCornerShape(10.dp)
+                Row(
+                    Modifier
+                        .clip(shape)
+                        .background(Palette.control)
+                        .border(1.dp, Palette.controlBorder, shape)
+                        .clickable {
+                            app.diskscout.data.Opener.copyPath(context, AboutConfig.PAYSHAP_ID)
+                            onMessage("ShapID copied")
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(AboutConfig.PAYSHAP_ID, style = mono(16, Palette.text), fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Copy", color = Palette.green, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(18.dp))
+                ActionButton("Request bank details", Modifier.fillMaxWidth(), glyph = "✉") {
+                    onDismiss()
+                    link("mailto:${AboutConfig.EMAIL}?subject=" + Uri.encode("Bank details for a donation"))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = Palette.muted) } },
+    )
+}
+
+/** The PayShap logo (supplied by Hardus, res/drawable-nodpi/payshap_logo.png). */
+@Composable
+private fun PayShapMark() {
+    Image(
+        painterResource(R.drawable.payshap_logo),
+        contentDescription = "PayShap",
+        Modifier.width(200.dp).clip(RoundedCornerShape(10.dp)),
+    )
+}
+
+/** A round "Donate" logo: a heart on a warm coin. */
+@Composable
+private fun DonateBadge(onClick: () -> Unit) {
+    val gold = Color(0xFFFFC94D)
+    Column(
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(54.dp)
+                .clip(CircleShape)
+                .background(gold.copy(alpha = 0.16f))
+                .border(2.dp, gold, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Text("♥", color = Color(0xFFFF6B81), fontSize = 26.sp) }
+        Spacer(Modifier.height(4.dp))
+        Text("DONATE", style = mono(10, gold), letterSpacing = 1.2.sp)
     }
 }
 
@@ -269,7 +374,7 @@ private fun PaidApps(link: (String) -> Unit) {
             Eyebrow("Apps for your business")
             Spacer(Modifier.height(6.dp))
             Text(
-                "Paid apps, set up and supported for your company. Tap one to ask about it.",
+                "Paid apps, set up and supported for your company. Tap one to read more.",
                 color = Palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
             )
             Spacer(Modifier.height(12.dp))
@@ -281,6 +386,8 @@ private fun PaidApps(link: (String) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppGrid(apps: List<OtherApp>, link: (String) -> Unit, askTile: Boolean) {
+    var open by remember { mutableStateOf<OtherApp?>(null) }
+    open?.let { app -> AppInfoDialog(app, paid = !askTile, link = link, onDismiss = { open = null }) }
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -288,17 +395,7 @@ private fun AppGrid(apps: List<OtherApp>, link: (String) -> Unit, askTile: Boole
         maxItemsInEachRow = 4,
     ) {
         for (app in apps) {
-            AppTile(app.name, Modifier.weight(1f), { link(app.url.ifEmpty { if (askTile) AboutConfig.WEBSITE else contactUri("I'd like to know more about ${app.name}") }) }) {
-                if (app.icon != null) {
-                    Image(painterResource(app.icon), contentDescription = null, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
-                } else {
-                    Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(app.color.copy(alpha = 0.18f))
-                            .border(1.dp, app.color.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(app.glyph, color = app.color, fontSize = if (app.glyph.length == 1) 22.sp else 16.sp, fontWeight = FontWeight.Bold) }
-                }
-            }
+            AppTile(app.name, Modifier.weight(1f), { open = app }) { AppIcon(app, 40.dp) }
         }
         if (askTile) AppTile("I need an app for…", Modifier.weight(1f), { link(contactUri("I need an app for…")) }) {
             Box(
@@ -314,6 +411,62 @@ private fun AppGrid(apps: List<OtherApp>, link: (String) -> Unit, askTile: Boole
         val tiles = apps.size + if (askTile) 1 else 0
         repeat((4 - tiles % 4) % 4) { Spacer(Modifier.weight(1f)) }
     }
+}
+
+@Composable
+private fun AppIcon(app: OtherApp, size: androidx.compose.ui.unit.Dp) {
+    val corner = RoundedCornerShape(size / 4)
+    if (app.icon != null) {
+        Image(painterResource(app.icon), contentDescription = null, Modifier.size(size).clip(corner))
+    } else {
+        Box(
+            Modifier.size(size).clip(corner).background(app.color.copy(alpha = 0.18f))
+                .border(1.dp, app.color.copy(alpha = 0.5f), corner),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(app.glyph, color = app.color, fontSize = (size.value * if (app.glyph.length == 1) 0.55f else 0.4f).sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** The small popup when an app's icon is tapped: what it is, what it does, where it runs. */
+@Composable
+private fun AppInfoDialog(app: OtherApp, paid: Boolean, link: (String) -> Unit, onDismiss: () -> Unit) {
+    val isThisApp = app.name == "Disk Scout"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { AppIcon(app, 56.dp) },
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Text(app.name, textAlign = TextAlign.Center)
+                Text(app.line, color = Palette.green, fontSize = 13.sp, textAlign = TextAlign.Center)
+            }
+        },
+        text = {
+            Column {
+                Text(app.about.ifEmpty { app.line }, color = Palette.textSoft, fontSize = 14.sp, lineHeight = 20.sp)
+                if (app.platforms.isNotEmpty() || paid) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        listOfNotNull(app.platforms.ifEmpty { null }, if (paid) "Paid, for businesses" else if (!isThisApp) "Free" else null)
+                            .joinToString(" · "),
+                        style = mono(11, Palette.muted),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                isThisApp -> Unit
+                app.url.isNotEmpty() -> TextButton(onClick = { onDismiss(); link(app.url) }) { Text("Open") }
+                else -> TextButton(onClick = {
+                    onDismiss()
+                    link(contactUri(if (paid) "I'd like to know more about ${app.name}" else "I'd like to try ${app.name}"))
+                }) { Text(if (paid) "Ask about it" else "Ask for it") }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close", color = Palette.muted) } },
+    )
 }
 
 @Composable
@@ -333,6 +486,9 @@ private fun Contact(link: (String) -> Unit) {
     Card {
         Column(Modifier.padding(18.dp)) {
             Eyebrow("Get in touch")
+            Spacer(Modifier.height(10.dp))
+            Text(AboutConfig.NAME, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(AboutConfig.EMAIL, style = mono(12, Palette.green))
             Spacer(Modifier.height(8.dp))
             Text(
                 "Questions, ideas or a bug? Send a message: no sign-up, it goes straight to me.",
@@ -348,6 +504,107 @@ private fun Contact(link: (String) -> Unit) {
                 }
                 Chip("Website") { link(AboutConfig.WEBSITE) }
             }
+        }
+    }
+}
+
+/** Says plainly that the app was made with AI. */
+@Composable
+private fun MadeByAi() {
+    // Claude's terracotta. A neutral spark, not Anthropic's logo: drop the official one in R.drawable to replace it.
+    val claude = Color(0xFFD97757)
+    Card {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(claude.copy(alpha = 0.15f))
+                    .border(1.dp, claude.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text("✳", color = claude, fontSize = 26.sp) }
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Eyebrow("Made by AI")
+                Spacer(Modifier.height(4.dp))
+                Text("Built with Claude", color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Designed and directed by ${AboutConfig.NAME}; the code was written with Claude Code by Anthropic.",
+                    color = Palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
+                )
+            }
+        }
+    }
+}
+
+private data class Library(val name: String, val by: String, val version: String)
+
+/** Every library in the release build; all are under the Apache License 2.0. */
+private val libraries = listOf(
+    Library("Jetpack Compose UI and Foundation", "Google (AndroidX)", "1.12.1"),
+    Library("Compose Material 3", "Google (AndroidX)", "1.4.0"),
+    Library("AndroidX Core", "Google (AndroidX)", "1.19.1"),
+    Library("AndroidX Activity", "Google (AndroidX)", "1.13.0"),
+    Library("AndroidX Lifecycle and ViewModel", "Google (AndroidX)", "2.11.0"),
+    Library("AndroidX SavedState, Emoji2, Window and other AndroidX support libraries", "Google (AndroidX)", "BOM 2026.09.00"),
+    Library("Material Symbols (tab icons)", "Google", ""),
+    Library("Kotlin standard library", "JetBrains", "2.4.21"),
+    Library("Kotlin coroutines", "JetBrains", "1.9.0"),
+    Library("Kotlin serialization core", "JetBrains", "1.7.3"),
+    Library("JetBrains Java annotations", "JetBrains", "23.0.0"),
+    Library("JSpecify annotations", "JSpecify", "1.0.0"),
+    Library("Guava ListenableFuture", "Google", ""),
+)
+
+@Composable
+private fun Licences() {
+    val context = LocalContext.current
+    var showText by remember { mutableStateOf(false) }
+    if (showText) {
+        val text = remember {
+            runCatching { context.resources.openRawResource(R.raw.apache_2_0).bufferedReader().use { it.readText() } }
+                .getOrDefault("https://www.apache.org/licenses/LICENSE-2.0")
+        }
+        AlertDialog(
+            onDismissRequest = { showText = false },
+            title = { Text("Apache License 2.0") },
+            text = {
+                Text(
+                    text,
+                    Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    style = mono(10, Palette.textSoft),
+                )
+            },
+            confirmButton = { TextButton(onClick = { showText = false }) { Text("Close") } },
+        )
+    }
+    Card {
+        Column(Modifier.padding(18.dp)) {
+            Eyebrow("Licences")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Disk Scout ${appVersion(context)} © 2026 ${AboutConfig.NAME}. Free to use. " +
+                    "It's built on these open-source libraries, all under the Apache License 2.0:",
+                color = Palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            for (library in libraries) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(library.name, color = Palette.textSoft, fontSize = 13.sp, lineHeight = 17.sp)
+                        Text(library.by, color = Palette.dim, fontSize = 11.sp)
+                    }
+                    if (library.version.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(library.version, style = mono(10, Palette.muted))
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Chip("Read the Apache License 2.0") { showText = true }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "The other apps' names and icons belong to their owners. The copy engine comes from FileCopier, " +
+                    "also by ${AboutConfig.NAME}.",
+                color = Palette.dim, fontSize = 11.sp, lineHeight = 15.sp,
+            )
         }
     }
 }

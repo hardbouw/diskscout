@@ -8,7 +8,7 @@ It has five tabs:
 - **Files**: browse shared storage (`/storage/emulated/0`, SD cards) with sizes, a size bar per row and the folder's total in the header. Sort by size (default) or name. Tap a file to open it in another app; the **⋮** menu has **Show in Files app**, **Copy path** and **Rename…**. **+ New folder** makes a folder here; **◫ Dual pane** switches to two panes (below).
 - **Clean up**: a **large file finder** and a **duplicate file finder**, both with delete (below).
 - **Apps**: tap **Calculate app sizes** to see each installed app's size, split into app, data and cache, sortable by total, data, cache, app or name. Tap an app to open its Android App info page.
-- **About**: a short note, **I love this app**, support and sponsors, the free apps and the apps for businesses (small icons), contact, and a pinned **Need help with a custom app?** line at the bottom.
+- **About**: a short note, **I love this app**, a **Donate** badge (a popup with the PayShap ID, tap to copy, and **Request bank details**, which starts an e-mail), sponsors, the free apps and the apps for businesses (small icons; tap one for a popup saying what it is, what it does and where it runs), contact (Hardus Bouwer, apps@hbit.co.za), **Made by AI** (built with Claude), the open-source licences, and a pinned **Need help with a custom app?** line at the bottom.
 
 Nothing is calculated when the app starts; each tab has a button for it. Folder sizes work like the Mac app:
 
@@ -38,7 +38,7 @@ Added 2026-12-08. **Large files** lists the biggest files (at least 10 MB, 50 MB
 
 ## About tab
 
-The texts and links are in `AboutConfig` at the top of `ui/AboutScreen.kt`: website, e-mail, WhatsApp number, one donation link, sponsor and custom-app links, the sponsor list (Diamond, Platinum, Gold, Silver, Bronze: icon, name, one line, link) and the two app lists. Empty links fall back to the website or a message to you; an empty donation link hides **Support my work**. App icons are small PNGs in `res/drawable-nodpi/app_*.png` (or vectors in `res/drawable/app_*.xml`); apps without one show a coloured tile with a symbol. **I love this app** is remembered on the phone only (the app can't send anything).
+The texts and links are in `AboutConfig` at the top of `ui/AboutScreen.kt`: website, e-mail, WhatsApp number, the PayShap ID, sponsor and custom-app links, the sponsor list (Diamond, Platinum, Gold, Silver, Bronze: icon, name, one line, link) and the two app lists. Empty links fall back to an e-mail to you. The PayShap ID is `PAYSHAP_ID`; the PayShap logo is `res/drawable-nodpi/payshap_logo.png`. The **Licences** card lists every library in the release build (all Apache License 2.0) and shows the licence text from `res/raw/apache_2_0.txt`; update the list in `AboutScreen.kt` when dependencies change. The **Made by AI** card uses a neutral ✳ mark in Claude's colour, not Anthropic's logo. App icons are small PNGs in `res/drawable-nodpi/app_*.png` (or vectors in `res/drawable/app_*.xml`); apps without one show a coloured tile with a symbol. **I love this app** is remembered on the phone only (the app can't send anything).
 
 ## Permissions
 
