@@ -168,6 +168,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectAll() { selection = entries.mapTo(HashSet()) { it.path } }
     fun clearSelection() { selection = emptySet() }
+    fun allSelected(): Boolean = entries.isNotEmpty() && entries.all { it.path in selection }
     fun select(paths: Set<String>) { selection = paths }
 
     /** Selected paths, in the order they're shown. */

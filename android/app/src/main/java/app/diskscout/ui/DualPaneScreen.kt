@@ -384,9 +384,10 @@ private fun PaneHeader(vm: FilesViewModel, other: FilesViewModel, onAsk: (NameAs
                     enabled = single != null,
                     onClick = { menu = false; single?.let { onAsk(NameAsk.Rename(vm, it)) } },
                 )
+                val allSelected = vm.allSelected()
                 DropdownMenuItem(
-                    text = { Text(if (vm.selection.isEmpty()) "Select all" else "Select none") },
-                    onClick = { menu = false; if (vm.selection.isEmpty()) vm.selectAll() else vm.clearSelection() },
+                    text = { Text(if (allSelected) "Select none" else "Select all") },
+                    onClick = { menu = false; if (allSelected) vm.clearSelection() else vm.selectAll() },
                 )
                 HorizontalDivider(color = Palette.line)
                 DropdownMenuItem(text = { Text(vm.scanButtonLabel()) }, onClick = { menu = false; vm.onScanButton() })

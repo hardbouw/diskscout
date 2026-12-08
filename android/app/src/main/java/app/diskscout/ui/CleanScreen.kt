@@ -93,7 +93,7 @@ fun CleanScreen(
                     if (files != null && files.isNotEmpty()) {
                         item {
                             ListHeader("${files.size} largest") {
-                                Chip("Select all") { vm.selectAllLarge() }
+                                Chip(if (vm.allLargeSelected()) "Select none" else "Select all") { vm.toggleAllLarge() }
                             }
                         }
                         val biggest = files.first().bytes
@@ -107,7 +107,7 @@ fun CleanScreen(
                     if (groups != null && groups.isNotEmpty()) {
                         item {
                             ListHeader("${groups.size} sets of duplicates") {
-                                Chip("Select all copies but the oldest") { vm.selectAllButOldest() }
+                                Chip(if (vm.allButOldestSelected()) "Select none" else "Select all copies but the oldest") { vm.toggleAllButOldest() }
                             }
                         }
                         for (group in groups) {

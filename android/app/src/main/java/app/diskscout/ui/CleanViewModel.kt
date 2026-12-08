@@ -156,12 +156,21 @@ class CleanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearSelection() { selection = emptySet() }
 
-    /** In each set of duplicates, select every copy except the oldest. */
-    fun selectAllButOldest() {
-        selection = groups.orEmpty().flatMap { group -> group.files.drop(1).map { it.path } }.toSet()
-    }
+    /** In each set of duplicates, every copy except the oldest. */
+    private fun allButOldest(): Set<String> =
+        groups.orEmpty().flatMap { group -> group.files.drop(1).map { it.path } }.toSet()
 
-    fun selectAllLarge() { selection = large.orEmpty().map { it.path }.toSet() }
+    private fun allLarge(): Set<String> = large.orEmpty().map { it.path }.toSet()
+
+    /** True when the list's "select all" set is already selected, so the chip should offer "Select none". */
+    fun allButOldestSelected(): Boolean = allButOldest().let { it.isNotEmpty() && selection.containsAll(it) }
+    fun allLargeSelected(): Boolean = allLarge().let { it.isNotEmpty() && selection.containsAll(it) }
+
+    /** Select every copy but the oldest, or clear the selection if that's already selected. */
+    fun toggleAllButOldest() { selection = if (allButOldestSelected()) emptySet() else allButOldest() }
+
+    /** Select every large file, or clear the selection if they're all selected. */
+    fun toggleAllLarge() { selection = if (allLargeSelected()) emptySet() else allLarge() }
 
     private fun currentFiles(): List<FoundFile> = when (mode) {
         CleanMode.LARGE -> large.orEmpty()
