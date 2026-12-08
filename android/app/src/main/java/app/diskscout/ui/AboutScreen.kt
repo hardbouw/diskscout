@@ -666,6 +666,12 @@ private data class Release(
 /** The changelog, newest first. Add a Release at the top for each new version. */
 private val changelog = listOf(
     Release(
+        "1.2", "December 2026", "Hardus Bouwer",
+        listOf(
+            "Select all now turns into Select none, so a second press clears the selection",
+        ),
+    ),
+    Release(
         "1.1", "December 2026", "Recommended by Arnold Muller",
         listOf(
             "Large file finder: the biggest files in a folder, its subfolders or the whole phone",
