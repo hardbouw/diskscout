@@ -5,6 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -150,6 +159,14 @@ private fun appVersion(context: Context): String =
 fun AboutScreen(onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val link: (String) -> Unit = { openLink(context, it, onMessage) }
+    // Accordion: every section starts collapsed, and opening one closes the others.
+    var openSection by rememberSaveable { mutableStateOf<String?>(null) }
+    val toggle: (String) -> Unit = { id -> openSection = if (openSection == id) null else id }
+    @Composable
+    fun section(
+        id: String, glyph: String, title: String, summary: String, icon: Int? = null,
+        tint: Color = Palette.green, badge: String? = null, body: @Composable () -> Unit,
+    ) = AccordionSection(glyph, title, summary, tint, icon, badge, expanded = openSection == id, onToggle = { toggle(id) }, content = body)
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
@@ -157,15 +174,131 @@ fun AboutScreen(onMessage: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Welcome(context, onMessage) }
-            item { Support(link, onMessage) }
-            item { Sponsors(link) }
-            item { OtherApps(link) }
-            item { PaidApps(link) }
-            item { Contact(link) }
-            item { MadeByAi() }
-            item { Licences() }
+            // Short sections stay open; only the long ones fold up.
+            item { PlainSection("Support my work") { Support(link, onMessage) } }
+            item { PlainSection("Sponsors") { Sponsors(link) } }
+            item { section("free", "▦", "My free apps", "${AboutConfig.apps.size} apps · tap one to read more", R.drawable.section_free, badge = "FREE") { OtherApps(link) } }
+            if (AboutConfig.paidApps.isNotEmpty()) item { PlainSection("Apps for your business", R.drawable.section_paid, "Paid apps for companies") { PaidApps(link) } }
+            item { PlainSection("Get in touch") { Contact(link) } }
+            item { PlainSection("Made by AI") { MadeByAi() } }
+            item { section("changelog", "↻", "Changelog", "Version ${changelog.first().version} · what's new", R.drawable.section_changelog) { Changelog() } }
+            item { section("licences", "§", "Licences", "Open-source libraries in this app", R.drawable.section_licences) { Licences() } }
         }
         CustomAppBar { link(AboutConfig.CUSTOM_APP_URL.ifEmpty { contactUri("I need a custom app") }) }
+    }
+}
+
+/** A section header picture, 44 dp, with an optional word on its lower part. */
+@Composable
+private fun SectionIcon(@DrawableRes icon: Int, badge: String? = null) {
+    Box(Modifier.size(44.dp)) {
+        Image(painterResource(icon), contentDescription = null, Modifier.size(44.dp))
+        if (badge != null) {
+            Text(
+                badge,
+                Modifier.align(Alignment.TopCenter).offset(y = 28.5.dp),
+                color = Color.Black,
+                fontSize = 8.sp,
+                lineHeight = 9.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.6.sp,
+            )
+        }
+    }
+}
+
+/**
+ * An always-open card, for the short sections: a small heading, or with [icon] the same
+ * header as the folding sections (picture, title, summary) without the chevron.
+ */
+@Composable
+private fun PlainSection(title: String, icon: Int? = null, summary: String = "", content: @Composable () -> Unit) {
+    Card {
+        Column {
+            if (icon == null) {
+                Eyebrow(title, Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp))
+                Spacer(Modifier.height(10.dp))
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SectionIcon(icon)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, color = Palette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        if (summary.isNotEmpty()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(summary, color = Palette.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(1.dp).background(Palette.line))
+                Spacer(Modifier.height(14.dp))
+            }
+            content()
+        }
+    }
+}
+
+/**
+ * A card that shows only its header (icon, title, one-line summary, chevron) until tapped.
+ * The header is a comfortable 72 dp tall so a collapsed list is still easy to read and tap.
+ */
+@Composable
+private fun AccordionSection(
+    glyph: String,
+    title: String,
+    summary: String,
+    tint: Color,
+    /** A picture for the header; [glyph] on a tinted tile when null. */
+    @DrawableRes icon: Int?,
+    /** A word printed on the icon (the free-apps icon has room for "FREE" under its squares). */
+    badge: String?,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+    Card {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp)
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) {
+                    SectionIcon(icon, badge)
+                } else {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(tint.copy(alpha = 0.14f))
+                            .border(1.dp, tint.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(glyph, color = tint, fontSize = 19.sp) }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, color = Palette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(2.dp))
+                    Text(summary, color = Palette.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("⌄", Modifier.rotate(turn), color = if (expanded) tint else Palette.muted, fontSize = 22.sp)
+            }
+            AnimatedVisibility(visible = expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column {
+                    Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(1.dp).background(Palette.line))
+                    Spacer(Modifier.height(14.dp))
+                    content()
+                }
+            }
+        }
     }
 }
 
@@ -221,11 +354,9 @@ private fun Welcome(context: Context, onMessage: (String) -> Unit) {
 private fun Support(link: (String) -> Unit, onMessage: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     if (open) DonateDialog(link, onMessage, onDismiss = { open = false })
-    Card {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box {
+        Row(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Eyebrow("Support my work")
-                Spacer(Modifier.height(8.dp))
                 Text(
                     "If Disk Scout saved you some space, a small gift keeps these apps free.",
                     color = Palette.muted, fontSize = 13.sp, lineHeight = 19.sp,
@@ -316,10 +447,8 @@ private fun DonateBadge(onClick: () -> Unit) {
 
 @Composable
 private fun Sponsors(link: (String) -> Unit) {
-    Card {
-        Column(Modifier.padding(18.dp)) {
-            Eyebrow("Sponsors")
-            Spacer(Modifier.height(10.dp))
+    Box {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
             val sponsors = AboutConfig.sponsors.sortedBy { it.tier.ordinal }
             if (sponsors.isEmpty()) {
                 Text(
@@ -357,10 +486,8 @@ private fun Sponsors(link: (String) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OtherApps(link: (String) -> Unit) {
-    Card {
-        Column(Modifier.padding(18.dp)) {
-            Eyebrow("My free apps")
-            Spacer(Modifier.height(12.dp))
+    Box {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
             AppGrid(AboutConfig.apps, link, askTile = true)
         }
     }
@@ -369,10 +496,8 @@ private fun OtherApps(link: (String) -> Unit) {
 @Composable
 private fun PaidApps(link: (String) -> Unit) {
     if (AboutConfig.paidApps.isEmpty()) return
-    Card {
-        Column(Modifier.padding(18.dp)) {
-            Eyebrow("Apps for your business")
-            Spacer(Modifier.height(6.dp))
+    Box {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
             Text(
                 "Paid apps, set up and supported for your company. Tap one to read more.",
                 color = Palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
@@ -483,10 +608,8 @@ private fun AppTile(name: String, modifier: Modifier, onClick: () -> Unit, icon:
 
 @Composable
 private fun Contact(link: (String) -> Unit) {
-    Card {
-        Column(Modifier.padding(18.dp)) {
-            Eyebrow("Get in touch")
-            Spacer(Modifier.height(10.dp))
+    Box {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
             Text(AboutConfig.NAME, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(AboutConfig.EMAIL, style = mono(12, Palette.green))
             Spacer(Modifier.height(8.dp))
@@ -513,8 +636,8 @@ private fun Contact(link: (String) -> Unit) {
 private fun MadeByAi() {
     // Claude's terracotta. A neutral spark, not Anthropic's logo: drop the official one in R.drawable to replace it.
     val claude = Color(0xFFD97757)
-    Card {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box {
+        Row(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(claude.copy(alpha = 0.15f))
                     .border(1.dp, claude.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
@@ -522,13 +645,80 @@ private fun MadeByAi() {
             ) { Text("✳", color = claude, fontSize = 26.sp) }
             Spacer(Modifier.width(14.dp))
             Column {
-                Eyebrow("Made by AI")
-                Spacer(Modifier.height(4.dp))
                 Text("Built with Claude", color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Designed and directed by ${AboutConfig.NAME}; the code was written with Claude Code by Anthropic.",
                     color = Palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
                 )
+            }
+        }
+    }
+}
+
+private data class Release(
+    val version: String,
+    val date: String,
+    /** Shown under the version, e.g. "Hardus Bouwer" or "Recommended by Arnold Muller". */
+    val credit: String,
+    val features: List<String>,
+)
+
+/** The changelog, newest first. Add a Release at the top for each new version. */
+private val changelog = listOf(
+    Release(
+        "1.1", "December 2026", "Recommended by Arnold Muller",
+        listOf(
+            "Large file finder: the biggest files in a folder, its subfolders or the whole phone",
+            "Duplicate checker: finds identical files by their contents, whatever their names",
+        ),
+    ),
+    Release(
+        "1.0", "November 2026", "Hardus Bouwer",
+        listOf(
+            "The app's design and layout",
+            "Storage overview: used, free and what's using it",
+            "Files: folder sizes, sorting and opening files",
+            "Apps: the size of every installed app",
+            "Dual pane: copy and move with a queue",
+        ),
+    ),
+)
+
+@Composable
+private fun Changelog() {
+    Box {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
+            // Scrolls inside the card once the list outgrows it.
+            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                changelog.forEachIndexed { index, release ->
+                    if (index > 0) {
+                        Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(1.dp).background(Palette.line))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "v${release.version}",
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Palette.green.copy(alpha = 0.12f))
+                                .border(1.dp, Palette.green.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = mono(12, Palette.green),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(release.credit, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(release.date, style = mono(10, Palette.dim))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    for (feature in release.features) {
+                        Row(Modifier.padding(start = 4.dp, top = 3.dp)) {
+                            Text("•", color = Palette.green, fontSize = 13.sp, modifier = Modifier.width(14.dp))
+                            Text(feature, color = Palette.textSoft, fontSize = 13.sp, lineHeight = 18.sp)
+                        }
+                    }
+                }
             }
         }
     }
@@ -575,10 +765,8 @@ private fun Licences() {
             confirmButton = { TextButton(onClick = { showText = false }) { Text("Close") } },
         )
     }
-    Card {
-        Column(Modifier.padding(18.dp)) {
-            Eyebrow("Licences")
-            Spacer(Modifier.height(8.dp))
+    Box {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
             Text(
                 "Disk Scout ${appVersion(context)} © 2026 ${AboutConfig.NAME}. Free to use. " +
                     "It's built on these open-source libraries, all under the Apache License 2.0:",
