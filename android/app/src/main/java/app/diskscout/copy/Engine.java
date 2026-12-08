@@ -487,6 +487,8 @@ public final class Engine {
             case DIR: {
                 if (t.scanError != null) return new String[]{"failed", t.scanError};
                 File d = new File(t.dst);
+                // Never merge through a link: the files would land wherever it points.
+                if (Files.isSymbolicLink(d.toPath())) return new String[]{"failed", "A link with this name already exists"};
                 if (d.isDirectory()) return new String[]{"done", "Merged into existing folder"};
                 if (exists(d)) return new String[]{"failed", "A file with this name already exists"};
                 Os.mkdir(t.dst, 0775);

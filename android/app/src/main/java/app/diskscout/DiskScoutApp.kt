@@ -55,6 +55,11 @@ class AppSettings(context: Context) {
     fun showHidden(side: String): Boolean = prefs.getBoolean("showHidden.$side", true)
     fun setShowHidden(side: String, value: Boolean) = prefs.edit().putBoolean("showHidden.$side", value).apply()
 
+    /** "I love this app" was tapped on the About tab. */
+    var loved: Boolean
+        get() = prefs.getBoolean("loved", false)
+        set(value) = prefs.edit().putBoolean("loved", value).apply()
+
     var showSystemApps: Boolean
         get() = prefs.getBoolean("showSystemApps", true)
         set(value) = prefs.edit().putBoolean("showSystemApps", value).apply()

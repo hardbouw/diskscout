@@ -133,7 +133,8 @@ fun AllFilesPermissionCard(onGrant: () -> Unit) {
         title = "Allow access to all files",
         why = "To add up folder sizes, Disk Scout needs to read the names and sizes of everything in your " +
             "phone's shared storage (and SD card). It only changes files when you ask it to: copy, move, " +
-            "rename or make a new folder. It never uploads anything — the app has no internet permission at all.",
+            "rename, make a new folder or delete what you pick in Clean up. It never uploads anything — " +
+            "the app has no internet permission at all.",
         steps = if (modern) listOf(
             "Tap the button below. Android opens the \"All files access\" page for Disk Scout.",
             "Turn on \"Allow access to manage all files\".",
@@ -143,7 +144,7 @@ fun AllFilesPermissionCard(onGrant: () -> Unit) {
             "Choose \"Allow\" when Android asks about photos, media and files.",
         ),
         button = if (modern) "Open All files access" else "Allow storage access",
-        note = "Dual pane mode needs this access to copy and move files.",
+        note = "Dual pane and Clean up need this access to copy, move and delete files.",
         onGrant = onGrant,
     )
 }

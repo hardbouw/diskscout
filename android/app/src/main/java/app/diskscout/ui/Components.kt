@@ -122,15 +122,6 @@ fun BrandBar(modifier: Modifier = Modifier) {
         Spacer(Modifier.width(10.dp))
         Text("disk", color = Palette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Text("scout", color = Color(0xFFA4ACA5), fontSize = 17.sp)
-        Spacer(Modifier.weight(1f))
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(Palette.green),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text("LOCAL · NO INTERNET", style = mono(10, Color(0xFFB7C0B7)), letterSpacing = 0.8.sp)
     }
 }
 

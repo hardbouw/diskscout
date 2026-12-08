@@ -13,6 +13,8 @@ data class Sized(val bytes: Long, val at: Long)
  */
 class SizeCache(private val file: File) {
     private val lock = Any()
+    /** One save at a time: saves come from the scanner, the copy queue, renames and deletes. */
+    private val writeLock = Any()
     private var data = HashMap<String, HashMap<String, LongArray>>()
     private var loaded = false
 
@@ -49,6 +51,7 @@ class SizeCache(private val file: File) {
     fun adjustAncestors(path: String, delta: Long) {
         if (delta == 0L) return
         synchronized(lock) {
+            ensureLoaded()
             var current = path
             while (current != "/" && current.isNotEmpty()) {
                 current = split(current).first
@@ -126,8 +129,11 @@ class SizeCache(private val file: File) {
         }
     }
 
-    fun save() {
+    fun save() = synchronized(writeLock) {
+        // The snapshot is taken inside the write lock, so an older one is never written last.
         val payload = synchronized(lock) {
+            // Never write before reading: that would replace the file with an empty cache.
+            ensureLoaded()
             val entries = JSONObject()
             for ((parent, children) in data) {
                 val obj = JSONObject()
@@ -136,6 +142,10 @@ class SizeCache(private val file: File) {
             }
             JSONObject().put("version", VERSION).put("entries", entries).toString()
         }
+        write(payload)
+    }
+
+    private fun write(payload: String) {
         try {
             file.parentFile?.mkdirs()
             val temporary = File(file.path + ".tmp")

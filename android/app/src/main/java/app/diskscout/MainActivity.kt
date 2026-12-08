@@ -36,7 +36,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.diskscout.data.Access
+import app.diskscout.ui.AboutScreen
 import app.diskscout.ui.AppsScreen
+import app.diskscout.ui.CleanScreen
+import app.diskscout.ui.CleanViewModel
 import app.diskscout.ui.AppsViewModel
 import app.diskscout.ui.BrandBar
 import app.diskscout.ui.DualPaneScreen
@@ -62,7 +65,9 @@ class MainActivity : ComponentActivity() {
 private enum class Tab(val label: String, @DrawableRes val icon: Int) {
     OVERVIEW("Overview", R.drawable.ic_tab_overview),
     FILES("Files", R.drawable.ic_tab_files),
+    CLEAN("Clean up", R.drawable.ic_tab_clean),
     APPS("Apps", R.drawable.ic_tab_apps),
+    ABOUT("About", R.drawable.ic_tab_about),
 }
 
 @Composable
@@ -76,6 +81,7 @@ private fun DiskScoutRoot() {
     val setDualPane: (Boolean) -> Unit = { on -> dualPane = on; app.settings.dualPane = on }
     val appsVm: AppsViewModel = viewModel()
     val overviewVm: OverviewViewModel = viewModel()
+    val cleanVm: CleanViewModel = viewModel()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -129,7 +135,7 @@ private fun DiskScoutRoot() {
                         selected = tab == item.ordinal,
                         onClick = { tab = item.ordinal },
                         icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                        label = { Text(item.label) },
+                        label = { Text(item.label, maxLines = 1, softWrap = false) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Palette.green,
                             selectedTextColor = Palette.green,
@@ -158,7 +164,9 @@ private fun DiskScoutRoot() {
                 } else {
                     FilesScreen(filesVm, hasAllFiles, grantAllFiles, message, onDualPane = { setDualPane(true) })
                 }
+                Tab.CLEAN -> CleanScreen(cleanVm, filesVm.path, hasAllFiles, grantAllFiles, message)
                 Tab.APPS -> AppsScreen(appsVm, hasUsage, grantUsage)
+                Tab.ABOUT -> AboutScreen(message)
             }
         }
     }

@@ -24,6 +24,7 @@ import app.diskscout.MainActivity;
 public class TransferService extends Service {
     private static final String CHANNEL = "transfers";
     private static final int NOTIFICATION_ID = 1;
+    private static final long WAKE_LOCK_TIMEOUT_MS = 6L * 60 * 60 * 1000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wakeLock;
@@ -52,7 +53,8 @@ public class TransferService extends Service {
             PowerManager pm = getSystemService(PowerManager.class);
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DiskScout:transfer");
             wakeLock.setReferenceCounted(false);
-            wakeLock.acquire();
+            // Released as soon as the queue is idle; the timeout is only a safety net.
+            wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS);
             handler.postDelayed(tick, 1000);
         }
         return START_NOT_STICKY;

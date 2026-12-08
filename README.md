@@ -1,6 +1,6 @@
 # Disk Scout
 
-Disk Scout is a small app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/) and an Android version in [`android/`](android/). Nothing is uploaded. The web and Linux versions are read-only. The native Mac app and the Android app are also dual-pane file managers that copy, move and rename files and make new folders (they replace FileCopier; see [`android/README.md`](android/README.md) for Android).
+Disk Scout is a small app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/) and an Android version in [`android/`](android/). Nothing is uploaded. The web and Linux versions are read-only. The native Mac app and the Android app are also dual-pane file managers that copy, move and rename files and make new folders (they replace FileCopier; see [`android/README.md`](android/README.md) for Android). The Android app also has a large file finder and a duplicate finder with delete, and an About tab.
 
 ## Run it
 
