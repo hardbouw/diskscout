@@ -376,7 +376,8 @@ private fun DonateDialog(link: (String) -> Unit, onMessage: (String) -> Unit, on
         onDismissRequest = onDismiss,
         title = { Text("Donate", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
         text = {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Scrolls: a small phone on its side has no room for all of it.
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     "Thank you! Pay any amount with PayShap from your banking app.",
                     color = Palette.textSoft, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
@@ -568,7 +569,7 @@ private fun AppInfoDialog(app: OtherApp, paid: Boolean, link: (String) -> Unit, 
             }
         },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(app.about.ifEmpty { app.line }, color = Palette.textSoft, fontSize = 14.sp, lineHeight = 20.sp)
                 if (app.platforms.isNotEmpty() || paid) {
                     Spacer(Modifier.height(12.dp))
