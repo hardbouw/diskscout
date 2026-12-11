@@ -48,6 +48,17 @@ All builds are on the [releases page](https://github.com/hardbouw/diskscout/rele
 **Web version**
 - A local Python server with a browser interface, bound to `127.0.0.1` only, using the standard library; no packages needed. Shares the same remembered sizes as the Mac app.
 
+## Screenshots
+**Mac and web app**
+
+![Folder sizes in the Mac and web app](docs/screenshots/mac-web.png)
+
+**Android**
+
+<img src="docs/screenshots/android-overview.png" alt="Android overview" width="270"> <img src="docs/screenshots/android-files.png" alt="Android folder sizes" width="270">
+
+Shown with a demo folder.
+
 ## Project structure
 
 ```
