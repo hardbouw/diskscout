@@ -1,0 +1,74 @@
+{
+  "_comment": "Disk Scout's part of the shared About page (AboutKit, ../AboutKit). The one place for its changelog and licences on every platform. Android reads it at build time; after changing it, run: python3 -I \"/Users/hardusb/Documents/Coding Projects/AboutKit/tools/aboutkit.py\" sync",
+  "name": "Disk Scout",
+  "glyph": "◒",
+  "supportLine": "If Disk Scout saved you some space, a small gift keeps these apps free.",
+  "business": false,
+  "priceLabel": "free",
+  "copyrightYear": "2026",
+  "changelog": [
+    {"version": "1.2", "date": "December 2026", "credit": "Reported by Arnold Muller", "items": [
+      "Select all now turns into Select none, so a second press clears the selection"
+    ]},
+    {"version": "1.1", "date": "December 2026", "credit": "Recommended by Arnold Muller", "items": [
+      "Large file finder: the biggest files in a folder, its subfolders or the whole phone",
+      "Duplicate checker: finds identical files by their contents, whatever their names"
+    ]},
+    {"version": "1.0", "date": "November 2026", "credit": "Hardus Bouwer", "items": [
+      "The app's design and layout",
+      "Storage overview: used, free and what's using it",
+      "Files: folder sizes, sorting and opening files",
+      "Apps: the size of every installed app",
+      "Dual pane: copy and move with a queue"
+    ]}
+  ],
+  "licences": {
+    "summary": "Open-source libraries in this app",
+    "groups": [
+      {
+        "intro": "On Android it's built on these open-source libraries, all under the Apache License 2.0:",
+        "libraries": [
+          {"name": "Jetpack Compose UI and Foundation", "by": "Google (AndroidX)", "version": "1.12.1"},
+          {"name": "Compose Material 3", "by": "Google (AndroidX)", "version": "1.4.0"},
+          {"name": "AndroidX Core", "by": "Google (AndroidX)", "version": "1.19.1"},
+          {"name": "AndroidX Activity", "by": "Google (AndroidX)", "version": "1.13.0"},
+          {"name": "AndroidX Lifecycle and ViewModel", "by": "Google (AndroidX)", "version": "2.11.0"},
+          {"name": "AndroidX SavedState, Emoji2, Window and other AndroidX support libraries", "by": "Google (AndroidX)", "version": "BOM 2026.09.00"},
+          {"name": "Material Symbols (tab icons)", "by": "Google", "version": ""},
+          {"name": "Kotlin standard library", "by": "JetBrains", "version": "2.4.21"},
+          {"name": "Kotlin coroutines", "by": "JetBrains", "version": "1.9.0"},
+          {"name": "Kotlin serialization core", "by": "JetBrains", "version": "1.7.3"},
+          {"name": "JetBrains Java annotations", "by": "JetBrains", "version": "23.0.0"},
+          {"name": "JSpecify annotations", "by": "JSpecify", "version": "1.0.0"},
+          {"name": "Guava ListenableFuture", "by": "Google", "version": ""}
+        ],
+        "links": [
+          {"label": "Read the Apache License 2.0", "shared": "apache-2.0", "title": "Apache License 2.0"}
+        ]
+      },
+      {
+        "intro": "The Linux version uses GTK 4 and libadwaita (GNU LGPL 2.1 or later, from your system or the GNOME runtime) through these Rust libraries:",
+        "libraries": [
+          {"name": "gtk4-rs and glib-unix (MIT)", "by": "The gtk-rs Project", "version": "0.11.5"},
+          {"name": "libadwaita-rs (MIT)", "by": "Bilal Elmoussaoui and contributors", "version": "0.9.2"},
+          {"name": "rustix (Apache 2.0 or MIT)", "by": "Dan Gohman and contributors", "version": "1.1.6"},
+          {"name": "serde_json (MIT or Apache 2.0)", "by": "David Tolnay and contributors", "version": "1.0.154"}
+        ],
+        "links": [
+          {"label": "Read the MIT License", "file": "licenses/MIT.txt", "title": "MIT License"},
+          {"label": "Read the GNU LGPL 2.1", "file": "licenses/LGPL-2.1.txt", "title": "GNU Lesser General Public License 2.1"}
+        ]
+      },
+      {
+        "intro": "The Mac app uses only Apple's own frameworks (SwiftUI and AppKit), and the web version only Python's standard library. The copy engine on the Mac and Android comes from FileCopier, also by Hardus Bouwer.",
+        "libraries": [],
+        "links": []
+      }
+    ]
+  },
+  "targets": [
+    {"platform": "swift", "dir": "macos/Sources/About"},
+    {"platform": "gtk", "dir": "linux/aboutkit"},
+    {"platform": "web", "dir": "web/aboutkit"}
+  ]
+}

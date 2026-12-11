@@ -16,6 +16,9 @@ const scanStatus = document.querySelector("#scan-status");
 const sortButtons = document.querySelectorAll("[data-sort]");
 const offlineBanner = document.querySelector("#offline-banner");
 
+// The web version's version, shown on the About page; keep it equal to APP_VERSION in app.py.
+const WEB_VERSION = "2.0";
+
 const ACTIVE = new Set(["queued", "scanning"]);
 const KIND_ORDER = { folder: 0, file: 1, link: 2, other: 3, unknown: 4 };
 
@@ -550,3 +553,11 @@ async function initialize() {
 }
 
 initialize();
+
+// The About page shared by all of Hardus's apps (AboutKit, synced into web/aboutkit/).
+document.querySelector("#about-button").addEventListener("click", () => {
+  window.AboutKit.open({
+    version: WEB_VERSION,
+    theme: { background: "#101311", text: "#f1f3ed", accent: "#c5f36d" },
+  });
+});

@@ -601,3 +601,26 @@ struct MainToolbar: ToolbarContent {
         }
     }
 }
+
+/// "About Disk Scout" in the app menu: opens the shared About page in its own window.
+struct AboutMenuButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("About Disk Scout") { openWindow(id: AboutWindow.id) }
+    }
+}
+
+/// The About page shared by all of Hardus's apps (AboutKit), in Disk Scout's colours: the system's
+/// light or dark window colours with the Disk Scout green.
+struct AboutWindow: View {
+    static let id = "about"
+
+    var body: some View {
+        AboutView(
+            version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            theme: AboutTheme(background: Color(nsColor: .windowBackgroundColor), text: Color(nsColor: .labelColor), accent: .scout)
+        )
+        .frame(minWidth: 380, minHeight: 480)
+    }
+}

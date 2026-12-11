@@ -1,0 +1,9 @@
+{
+  "name": "Disk Scout",
+  "line": "Find what fills your storage",
+  "platforms": "Android, Mac, Linux",
+  "about": "Shows which folders, files and apps use your storage, finds large files and duplicates so you can clean up, and copies and moves files in a dual-pane file manager. Everything stays on your device.",
+  "paid": false,
+  "order": 10,
+  "url": ""
+}

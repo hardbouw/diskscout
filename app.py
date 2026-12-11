@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 
 APP_ID = "diskscout"
+APP_VERSION = "2.0"  # also WEB_VERSION in web/app.js (shown on the About page)
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -358,7 +359,7 @@ def job_summary(path: str) -> dict | None:
 
 
 class DiskScoutHandler(BaseHTTPRequestHandler):
-    server_version = "DiskScout/2.0"
+    server_version = f"DiskScout/{APP_VERSION}"
 
     def allowed_origins(self) -> set[str]:
         port = self.server.server_address[1]
@@ -462,6 +463,9 @@ class DiskScoutHandler(BaseHTTPRequestHandler):
                 }
                 self.serve_file(name, types[name.rsplit(".", 1)[1]])
                 return
+            if request.path.startswith("/aboutkit/"):
+                self.serve_aboutkit(request.path)
+                return
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
         except (OSError, ValueError) as error:
             status = HTTPStatus.FORBIDDEN if isinstance(error, PermissionError) else HTTPStatus.BAD_REQUEST
@@ -503,6 +507,28 @@ class DiskScoutHandler(BaseHTTPRequestHandler):
         except (OSError, ValueError, TypeError, json.JSONDecodeError, subprocess.SubprocessError) as error:
             status = HTTPStatus.FORBIDDEN if isinstance(error, PermissionError) else HTTPStatus.BAD_REQUEST
             self.send_json(status, {"error": str(error)})
+
+    def serve_aboutkit(self, route: str) -> None:
+        """The shared About page (web/aboutkit/, synced from AboutKit): its script and data bundle."""
+        types = {
+            "js": "text/javascript; charset=utf-8",
+            "json": "application/json; charset=utf-8",
+            "png": "image/png",
+            "txt": "text/plain; charset=utf-8",
+        }
+        base = (WEB_DIR / "aboutkit").resolve()
+        path = (WEB_DIR / route.lstrip("/")).resolve()
+        content_type = types.get(path.suffix.lstrip("."))
+        if content_type is None or not path.is_relative_to(base) or not path.is_file():
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
+            return
+        content = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(content)
 
     def serve_file(self, name: str, content_type: str) -> None:
         path = (WEB_DIR / name).resolve()

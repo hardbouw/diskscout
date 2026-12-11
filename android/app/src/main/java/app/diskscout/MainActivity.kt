@@ -36,7 +36,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.diskscout.data.Access
-import app.diskscout.ui.AboutScreen
 import app.diskscout.ui.AppsScreen
 import app.diskscout.ui.CleanScreen
 import app.diskscout.ui.CleanViewModel
@@ -50,6 +49,8 @@ import app.diskscout.ui.OverviewScreen
 import app.diskscout.ui.OverviewViewModel
 import app.diskscout.ui.Palette
 import kotlinx.coroutines.launch
+import za.co.hbit.about.AboutScreen
+import za.co.hbit.about.AppPage
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -166,7 +167,8 @@ private fun DiskScoutRoot() {
                 }
                 Tab.CLEAN -> CleanScreen(cleanVm, filesVm.path, hasAllFiles, grantAllFiles, message)
                 Tab.APPS -> AppsScreen(appsVm, hasUsage, grantUsage)
-                Tab.ABOUT -> AboutScreen(message)
+                // The shared About page (../AboutKit), filled from ../about-page.json at build time.
+                Tab.ABOUT -> AboutScreen(AppPage.about, onMessage = message)
             }
         }
     }

@@ -25,6 +25,8 @@ adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
 rustix = { version = "1", features = ["fs"] }
 serde_json = "1"
 glib-unix = "0.22"
+# The shared About page (../AboutKit), copied into aboutkit/ by AboutKit/tools/aboutkit.py sync.
+aboutkit = { path = "aboutkit", features = ["gtk-0-11"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -68,6 +68,10 @@ It opens at <http://127.0.0.1:8765>. Press `Ctrl+C` to stop it. Options: `--port
 
 The web version's server binds only to `127.0.0.1`, rejects requests from other websites, and uses Python's standard library; no packages or administrator access are required. If macOS asks for access to a protected location, grant it only if you want to inspect that location.
 
+## About page
+
+Every version has the same About page (support, other apps, contact, changelog, open-source licences), built from the shared AboutKit project in `../AboutKit`: on the Mac it's **Disk Scout › About Disk Scout**, on Linux **About Disk Scout** in the main menu, on Android the **About** tab and in the web version the **About** button at the top. Disk Scout's changelog and licences are in [`about-page.json`](about-page.json); after changing it, run `python3 -I "../AboutKit/tools/aboutkit.py" sync` from the repo root (Android picks it up when it's built). The licence texts it links are in [`licenses/`](licenses/).
+
 ## Changes across versions
 
 Every bug fix, feature and change is logged in [PLATFORM_LOG.md](PLATFORM_LOG.md), in the same commit as the code, so that it reaches every version it applies to. Before working on a version, read its open entries. When you change one version, mark the others `?`, then check each against that version's code: `todo`, ✓ with the commit subject, or `n/a` with the reason. Many changes are unique to one platform, so don't assume either way.

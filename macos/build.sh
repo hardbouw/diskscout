@@ -19,6 +19,7 @@ xcrun swiftc \
   -target "$(uname -m)-apple-macos14.0" \
   -module-name DiskScout \
   "$HERE"/Sources/*.swift \
+  "$HERE"/Sources/About/*.swift \
   -o "$APP/Contents/MacOS/DiskScout"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'

@@ -153,14 +153,8 @@ fn add_app_actions(app: &adw::Application, window: &window::DiskScoutWindow) {
 
     let about = gio::SimpleAction::new("about", None);
     about.connect_activate(glib::clone!(#[weak] parent, move |_, _| {
-        adw::AboutDialog::builder()
-            .application_name("Disk Scout")
-            .application_icon(APP_ID)
-            .version(env!("CARGO_PKG_VERSION"))
-            .comments("Find the large files and folders using your disk space. \
-Disk Scout only reads: it never deletes, moves or uploads anything.")
-            .build()
-            .present(Some(&parent));
+        // The About page shared by all of Hardus's apps (AboutKit, synced into aboutkit/).
+        aboutkit::show_window(Some(&parent), env!("CARGO_PKG_VERSION"));
     }));
     app.add_action(&about);
 

@@ -47,6 +47,7 @@ struct DiskScoutApp: App {
         }
         .defaultSize(width: 1280, height: 720)
         .commands {
+            CommandGroup(replacing: .appInfo) { AboutMenuButton() }
             let model = workspace.active
             let selected = model.selection
             CommandGroup(replacing: .newItem) {
@@ -148,5 +149,12 @@ struct DiskScoutApp: App {
                 Button("Open Full Disk Access Settings…") { workspace.openFullDiskAccessSettings() }
             }
         }
+
+        // The shared About page (../AboutKit, synced into Sources/About by aboutkit.py).
+        Window("About Disk Scout", id: AboutWindow.id) {
+            AboutWindow()
+        }
+        .defaultSize(width: 440, height: 760)
+        .windowResizability(.contentMinSize)
     }
 }
