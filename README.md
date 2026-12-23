@@ -182,6 +182,9 @@ Disk Scout is a free app by Hardus Bouwer. It has no accounts, and nothing is up
 - **Need a custom app?** [E-mail me](mailto:apps@hbit.co.za?subject=I%20need%20a%20custom%20app).
 - **Changelog:** Android 1.2.1 and Mac 3.0.1 (December 2026) list my other free apps on the About page. Android 1.2: Select all now turns into Select none, so a second press clears the selection. Version 1.1 added the large file finder and the duplicate checker.
 
+## Licence
+[MIT](LICENSE). Third-party software it uses or includes keeps its own licences, listed on the app's About page, with texts in [licenses/](licenses/).
+
 ## Author
 
 Hardus Bouwer ([hardbouw](https://github.com/hardbouw)).

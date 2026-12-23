@@ -6,7 +6,7 @@ Name:           diskscout
 Version:        %{ds_version}
 Release:        %{ds_release}%{?dist}
 Summary:        Find the large files and folders using your disk space
-License:        LicenseRef-Proprietary
+License:        MIT
 URL:            https://github.com/hardbouw/diskscout
 ExclusiveArch:  x86_64
 # GTK 4 and libadwaita come from the binary's own library requirements (rpm finds them).
