@@ -14,6 +14,7 @@
 #define IDI_APP 1
 #define IDR_MAINMENU 100
 #define IDR_ACCELERATORS 101
+#define IDR_ABOUT_PAGE 102
 
 // File
 #define IDM_OPEN 1001

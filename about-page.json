@@ -68,7 +68,7 @@
         ]
       },
       {
-        "intro": "The Mac app uses only Apple's own frameworks (SwiftUI and AppKit), and the web version only Python's standard library. The copy engine on the Mac and Android comes from FileCopier, also by Hardus Bouwer.",
+        "intro": "The Mac app uses only Apple's own frameworks (SwiftUI and AppKit), the Windows app only what Windows itself provides, and the web version only Python's standard library. The copy engine on the Mac and Android comes from FileCopier, also by Hardus Bouwer.",
         "libraries": [],
         "links": []
       }

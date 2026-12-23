@@ -21,9 +21,6 @@ keystore.properties
 # Windows build output
 windows/build/
 windows/dist/
-windows/webview2/bin/
-windows/webview2/obj/
-windows/webview2/build/
 
 # Linux build output
 linux/target/

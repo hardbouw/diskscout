@@ -8,6 +8,9 @@ IDI_APP ICON "app.ico"
 
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "DiskScout.manifest"
 
+// The shared About page as one HTML file, made by tools\make-about.ps1 during the build.
+IDR_ABOUT_PAGE RCDATA "about.html"
+
 // Every item starts enabled: the window greys out and renames items as it opens each menu
 // (WM_INITMENUPOPUP), and adds the drives to Go. Disabled items would block their shortcuts.
 IDR_MAINMENU MENU

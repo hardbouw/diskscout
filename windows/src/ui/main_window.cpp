@@ -1072,7 +1072,7 @@ void MainWindow::onCommand(int id, int code, HWND control) {
         break;
     case IDM_FORGET_SIZES: forgetSizes(); break;
     case IDM_SHORTCUTS: showShortcutsDialog(window_); break;
-    case IDM_ABOUT: showAboutDialog(window_); break;
+    case IDM_ABOUT: showAbout(window_); break;
     case IDC_CALCULATE_BUTTON:
         if (code == BN_CLICKED) scanButtonAction();
         break;

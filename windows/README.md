@@ -2,7 +2,7 @@
 
 The native Windows app: C++ and the plain Win32 API, with the C/C++ runtime linked in, so a single `DiskScout.exe` runs on Windows 7 SP1 to 11 with nothing else installed (no .NET, no Visual C++ redistributable, no WebView2, no Python). The design and milestones are in [WINDOWS_PLAN.md](../WINDOWS_PLAN.md).
 
-**Status: in progress.** W0 and W1 are done; the window (W2), calculating (W3) and most of dark mode (W8) work; polish, install and release (W4 to W7) are still to do. See the notes under each milestone in the plan. Until the native app is finished, the WebView2 wrapper in [`webview2/`](webview2/) stays.
+**Status:** 0.1.0 is the first release. Checked on Windows 11 (the x64 and x86 builds); not yet run on Windows 7, 8 or 10 (W6 in the plan).
 
 To try it: build, then run `windows\build\x64\DiskScout.exe` (or `x86`), optionally with a folder as the argument. It keeps its settings and remembered sizes in `%LOCALAPPDATA%\DiskScout`, shared with `py app.py`.
 
@@ -14,7 +14,7 @@ Needs the **Visual Studio 2022 C++ build tools (v143, MSVC 14.3x/14.4x)**: in th
 powershell -ExecutionPolicy Bypass -File windows\build.ps1
 ```
 
-This builds `windows\build\x64\DiskScout.exe` and `windows\build\x86\DiskScout.exe` (`-Arch x64` or `-Arch x86` for one, `-DebugBuild` for a debug build with a `.pdb`). No administrator rights are needed.
+This builds `windows\build\x64\DiskScout.exe` and `windows\build\x86\DiskScout.exe` (`-Arch x64` or `-Arch x86` for one, `-DebugBuild` for a debug build with a `.pdb`). No administrator rights are needed. Run it as a normal user: over SSH or as administrator, Windows lets the tests read the folder that should be locked, and 8 checks fail.
 
 ## Staying Windows 7 compatible
 
@@ -33,5 +33,4 @@ This builds `windows\build\x64\DiskScout.exe` and `windows\build\x86\DiskScout.e
 | `src/core/` | Everything without a window: reading folders with file IDs (`winfs`), path rules that match `app.py`'s cache keys (`paths`), the cache and its JSON (`cache`, `json`), the scanner (`scan`), listing (`listing`), settings, wording (`format`), and runtime lookup of newer functions with safe DLL loading (`win7`). |
 | `src/ui/` | The window and its model (`main_window`), table (`file_list`), sidebar, path bar, shell calls (`shell`), colours and dark mode (`theme`), DPI helpers and dialogs. |
 | `tests/` | `tests.cpp` (run by `build.ps1`) and `scan_check.cpp`, a command-line scan: `scan_check.exe <folder> [--depth N] [--json]`. |
-| `tools/` | The import check and its allowlist, and `compare_with_web.py`, which checks the native scanner's totals against `app.py`'s on real folders. |
-| `webview2/` | The earlier WebView2 wrapper around the web version, kept until the native app replaces it (W7). |
+| `tools/` | `make-about.ps1` (packs the shared About page into one HTML file inside the `.exe`; Help > About Disk Scout opens it in the browser), the import check and its allowlist, and `compare_with_web.py`, which checks the native scanner's totals against `app.py`'s on real folders. |

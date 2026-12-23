@@ -88,6 +88,7 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
 $appSources = @(Join-Path $here 'src\main.cpp') + @(Get-ChildItem (Join-Path $here 'src\ui') -Filter *.cpp | ForEach-Object { $_.FullName })
 $coreSources = @(Get-ChildItem (Join-Path $here 'src\core') -Filter *.cpp | ForEach-Object { $_.FullName })
 $testSources = @(Get-ChildItem (Join-Path $here 'tests') -Filter *.cpp | ForEach-Object { $_.FullName })
+$version = [regex]::Match((Get-Content (Join-Path $here 'res\resource.h') -Raw), 'DS_VERSION_STRING "([^"]+)"').Groups[1].Value
 $rcFile = Join-Path $here 'res\DiskScout.rc'
 $targets = if ($Arch -eq 'all') { @('x64', 'x86') } else { @($Arch) }
 
@@ -128,7 +129,8 @@ try {
         # The doubled backslash survives quoting: the folder has spaces, and a single
         # trailing backslash would escape the closing quote.
         Invoke-Tool 'cl.exe' ($compileFlags + $archFlags + $defines + @('/MP', "/Fo$obj\\", "/Fd$obj\vc.pdb", "/I$here\src", "/I$here\res") + $appSources + $coreSources + $testSources)
-        Invoke-Tool 'rc.exe' (@('/nologo', '/DUNICODE', "/I$here\res", "/I$here", "/fo$obj\DiskScout.res") + @($rcFile))
+        & (Join-Path $here 'tools\make-about.ps1') -AboutKit (Join-Path $here '..\web\aboutkit') -Version $version -Out (Join-Path $obj 'about.html')
+        Invoke-Tool 'rc.exe' (@('/nologo', '/DUNICODE', "/I$here\res", "/I$here", "/I$obj", "/fo$obj\DiskScout.res") + @($rcFile))
 
         $machine = if ($target -eq 'x86') { @('/MACHINE:X86', '/LARGEADDRESSAWARE', '/SAFESEH') } else { @('/MACHINE:X64') }
         $objectOf = { param($source) Join-Path $obj ([IO.Path]::GetFileNameWithoutExtension($source) + '.obj') }

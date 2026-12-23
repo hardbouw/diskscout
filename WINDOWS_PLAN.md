@@ -1,6 +1,6 @@
 # Disk Scout for Windows — plan
 
-A native Windows sibling of the Mac and Linux apps: the same read-only browser with folder sizes, remembered totals, depth, auto-calculate and one background calculation at a time. It replaces the WebView2 wrapper now in [`windows/`](windows/), which needs .NET 10, the WebView2 runtime and Python. Like the other versions it never deletes, moves or uploads anything.
+A native Windows sibling of the Mac and Linux apps: the same read-only browser with folder sizes, remembered totals, depth, auto-calculate and one background calculation at a time. It replaced an earlier WebView2 wrapper (in Git history), which needed .NET 10, the WebView2 runtime and Python. Like the other versions it never deletes, moves or uploads anything.
 
 The goal is a single `.exe` that runs on any PC from Windows 7 SP1 to Windows 11 with nothing else installed: no .NET, no Visual C++ redistributable, no WebView2, no Python, no Java, no installer.
 
@@ -148,12 +148,15 @@ windows/
 *Working (2026-11-18).* Auto-calculate starts on its own; rows show "Waiting…" and "Scanning…" and re-sort as sizes arrive; the button switches between Calculate Sizes, Stop and Recalculate; closing the window saved `settings.json` and `sizes.json`. Not yet checked by hand: Forget Remembered Sizes, Calculate Size of one folder, and saving at log-off.
 
 **W4 – Polish.** Keyboard shortcuts and the F1 shortcuts window, About dialog, empty and error states, keyboard-only use, screen-reader names (standard controls already provide MSAA/UI Automation, and the % bar column has its text too), high contrast, and DPI at 100/125/150/200% including moving between monitors. Check performance on `C:\`: the window stays responsive while a scan runs, and `WinSxS` opens without a pause.
+*Mostly done (2026-12-23).* About opens the shared AboutKit page (`tools/make-about.ps1`). Not yet checked: screen readers, high contrast, moving between monitors with different scaling.
 
 **W5 – Install and release.** `build.ps1` installs the build that matches this PC to `%LOCALAPPDATA%\Programs\Disk Scout` with a Start menu shortcut, closing a running copy first, as the wrapper's script does. `uninstall.ps1` removes it (`-RemoveData` also deletes `%LOCALAPPDATA%\DiskScout`). `build.ps1 -Release` writes `windows/dist/DiskScout.exe`, `DiskScout-x86.exe` and a zip of both with a short read-me. On other PCs, there's nothing to install: copy the `.exe` and run it.
+*Released as 0.1.0 (2026-12-23)* as two portable `.exe` files, without an installer or `uninstall.ps1`.
 
 **W6 – Compatibility pass.** Run through a checklist on Windows 7 SP1 x64 and x86, Windows 10 32-bit and Windows 11 (this PC), and on Windows 8.1 if an image is at hand. Windows 11 Home has no Hyper-V, so the VMs run in VirtualBox, from installation media you supply. The checklist: it starts with no prompts or missing-DLL errors, visual styles and fonts are right, Home and `C:\` scan, hard links in `C:\Windows` count once, Show in Explorer selects the item, a USB stick appears and disappears, 125% and 150% DPI, and long paths. The x86 build also runs on 64-bit Windows 11 and must give the same `C:\Windows` total as the x64 build.
 
 **W7 – Documentation and the log.** Update the top-level `README.md` ("Windows app" under "Run it", and the Windows section of "How sizes are counted"), rewrite `windows/README.md` for the native app, and remove the C# wrapper. In `PLATFORM_LOG.md`, the **Windows** column becomes the native app, and the **Web** column covers `app.py` on the Mac and on Windows. Add the entry for the native app, and recheck every open entry's Windows column against the new code.
+*Done (2026-12-23).* The C# wrapper is removed.
 
 **W8 – Dark mode (optional).** On Windows 10 1809 and later, follow the system's app mode: dark title bar, the `DarkMode_Explorer` theme on the table and sidebar, dark menus and dialogs, and custom colours for the toolbar, path bar and status bar. Parts of this rely on undocumented `uxtheme` exports, so everything loads at runtime and the app falls back to light silently. Windows 7 and 8 stay light. It's kept separate because it's the only part that relies on undocumented APIs.
 *Mostly built (2026-11-18), ahead of W4–W7 because the colours had to be designed in from the start.* Title bar, menu bar (drawn through the undocumented `WM_UAHDRAWMENU` messages), context menus, toolbar, path bar, sidebar, table, scroll bars, free-space bar and status line follow dark mode. `DISKSCOUT_THEME=dark` or `light` overrides the system setting for testing. Open: the column headings were still light in the last capture; the build now gives the header the `DarkMode_ItemsView` theme, which hasn't been checked yet.

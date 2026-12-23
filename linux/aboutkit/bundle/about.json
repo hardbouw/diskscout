@@ -189,7 +189,7 @@
      ]
     },
     {
-     "intro": "The Mac app uses only Apple's own frameworks (SwiftUI and AppKit), and the web version only Python's standard library. The copy engine on the Mac and Android comes from FileCopier, also by Hardus Bouwer.",
+     "intro": "The Mac app uses only Apple's own frameworks (SwiftUI and AppKit), the Windows app only what Windows itself provides, and the web version only Python's standard library. The copy engine on the Mac and Android comes from FileCopier, also by Hardus Bouwer.",
      "libraries": [],
      "links": []
     }
@@ -201,7 +201,7 @@
    "slug": "diskscout",
    "name": "Disk Scout",
    "line": "Find what fills your storage",
-   "platforms": "Android, Mac, Linux",
+   "platforms": "Android, Mac, Windows, Linux",
    "about": "Shows which folders, files and apps use your storage, finds large files and duplicates so you can clean up, and copies and moves files in a dual-pane file manager. Everything stays on your device.",
    "paid": false,
    "order": 10,
@@ -292,7 +292,7 @@
    "slug": "photomark",
    "name": "PhotoMark",
    "line": "Edit and annotate photos",
-   "platforms": "Mac, Linux, Android",
+   "platforms": "Mac, Windows, Linux, Android",
    "about": "Paste, drop or open a photo or screenshot, then crop, rotate and resize it, draw and add notes, remove the background, blur or hide private details, and export or copy the result. Laid out like Paint.",
    "paid": false,
    "order": 40,
@@ -331,7 +331,7 @@
    "slug": "watchdesk",
    "name": "WatchDesk",
    "line": "TV & movie tracker",
-   "platforms": "Mac, Android",
+   "platforms": "Mac, Windows, Android",
    "about": "Keeps track of the series and movies you watch: your library, watch history, episode progress, reminders and lists, with artwork and details from TVmaze, TMDB and others, kept in your own database.",
    "paid": false,
    "order": 80,
@@ -382,9 +382,9 @@
   {
    "slug": "youtubedeck",
    "name": "YoutubeDeck",
-   "line": "YouTube with offline videos",
+   "line": "YouTube in its own app",
    "platforms": "Mac, Windows, Android",
-   "about": "YouTube in an app of its own, with downloads and an offline library for trips: it remembers where you stopped, and shows subtitles and chapters.",
+   "about": "YouTube in an app of its own: it remembers where you stopped, and shows subtitles and chapters.",
    "paid": false,
    "order": 120,
    "url": "",
@@ -396,8 +396,8 @@
    "slug": "keyboardcleaner",
    "name": "Keyboard Cleaner",
    "line": "Lock the keyboard to clean it",
-   "platforms": "Mac",
-   "about": "Locks the keyboard, and the trackpad and mouse if you like, behind a black screen while you clean your Mac. Unlock by holding ⌘Q for 2 seconds, or let the timer do it. Nothing you type is stored, and it has no network code.",
+   "platforms": "Mac, Windows",
+   "about": "Locks the keyboard, and the trackpad and mouse if you like, behind a black screen while you clean your computer. Unlock by holding ⌘Q (Ctrl+Q on Windows) for 2 seconds, or let the timer do it. Nothing you type is stored, and it has no network code.",
    "paid": false,
    "order": 130,
    "url": "https://github.com/hardbouw/keyboard-cleaner",

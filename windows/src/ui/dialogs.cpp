@@ -19,7 +19,18 @@ HRESULT CALLBACK openLinks(HWND, UINT notification, WPARAM, LPARAM lParam, LONG_
     return S_OK;
 }
 
-}  // namespace
+bool openAboutPage(HWND owner) {
+    HMODULE module = GetModuleHandleW(nullptr);
+    HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(IDR_ABOUT_PAGE), RT_RCDATA);
+    HGLOBAL loaded = resource ? LoadResource(module, resource) : nullptr;
+    const void* bytes = loaded ? LockResource(loaded) : nullptr;
+    if (!bytes || !ensureDataFolder()) return false;
+    std::wstring path = dataFolder() + L"\\about.html";
+    std::string page(static_cast<const char*>(bytes), SizeofResource(module, resource));
+    if (!writeFileAtomically(path, page)) return false;
+    HINSTANCE opened = ShellExecuteW(owner, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return reinterpret_cast<INT_PTR>(opened) > 32;
+}
 
 void showAboutDialog(HWND owner) {
 #if defined(_M_IX86)
@@ -46,6 +57,12 @@ void showAboutDialog(HWND owner) {
     config.pszFooter = footer.c_str();
     config.pfCallback = openLinks;
     TaskDialogIndirect(&config, nullptr, nullptr, nullptr);
+}
+
+}  // namespace
+
+void showAbout(HWND owner) {
+    if (!openAboutPage(owner)) showAboutDialog(owner);
 }
 
 void showShortcutsDialog(HWND owner) {

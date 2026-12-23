@@ -1,10 +1,10 @@
 # Disk Scout
 
-Find what is using your disk space, on Mac, Linux, Android and in the browser.
+Find what is using your disk space, on Mac, Windows, Linux, Android and in the browser.
 
 ## Description
 
-Disk Scout shows the size of every folder and file so you can see where your storage has gone. The Mac and Android apps are also dual-pane file managers that copy and move files with a queue. The Android app adds a large file finder and a duplicate finder with delete. Nothing is uploaded; the web and Linux versions are read-only.
+Disk Scout shows the size of every folder and file so you can see where your storage has gone. The Mac and Android apps are also dual-pane file managers that copy and move files with a queue. The Android app adds a large file finder and a duplicate finder with delete. Nothing is uploaded; the Windows, Linux and web versions are read-only.
 
 ## Download
 
@@ -12,10 +12,12 @@ Disk Scout shows the size of every folder and file so you can see where your sto
 |---|---|---|
 | Android 8+ | [DiskScout-1.2.1.apk](https://github.com/hardbouw/diskscout/releases/download/android-v1.2.1/DiskScout-1.2.1.apk) (1.6 MB) | 1.2.1 |
 | macOS 14+ (Apple silicon) | [DiskScout-3.0.1-mac-arm64.zip](https://github.com/hardbouw/diskscout/releases/download/mac-v3.0.1/DiskScout-3.0.1-mac-arm64.zip) (1 MB) | 3.0.1 |
+| Windows 10 or 11 (64-bit) | [DiskScout-0.1.0-windows-x64.exe](https://github.com/hardbouw/diskscout/releases/download/windows-v0.1.0/DiskScout-0.1.0-windows-x64.exe) (0.8 MB) | 0.1.0 |
+| Windows 10 (32-bit) | [DiskScout-0.1.0-windows-x86.exe](https://github.com/hardbouw/diskscout/releases/download/windows-v0.1.0/DiskScout-0.1.0-windows-x86.exe) (0.8 MB) | 0.1.0 |
 | Fedora 45 (x86_64) | [diskscout-0.1.0-20.fc45.x86_64.rpm](https://github.com/hardbouw/diskscout/releases/download/linux-v0.1.0/diskscout-0.1.0-20.fc45.x86_64.rpm) (0.6 MB) | 0.1.0 |
 | Web | run locally with `python3 app.py` | – |
 
-All builds are on the [releases page](https://github.com/hardbouw/diskscout/releases). The Mac app is not notarised, so macOS blocks it the first time: open it once, then choose **Open Anyway** under **System Settings → Privacy & Security**.
+All builds are on the [releases page](https://github.com/hardbouw/diskscout/releases). The Mac app is not notarised, so macOS blocks it the first time: open it once, then choose **Open Anyway** under **System Settings → Privacy & Security**. The Windows app is one program file with nothing to install; it is not signed, so SmartScreen may warn the first time: choose **More info**, then **Run anyway**.
 
 ## Features
 
@@ -30,6 +32,12 @@ All builds are on the [releases page](https://github.com/hardbouw/diskscout/rele
 - Sidebar with mounted volumes, Finder icons, **Show in Finder**, **Copy Path**, **Calculate Size**, and Go and Sizes menus with shortcuts.
 - Dual-pane file manager: copy and move between panes (`F5`/`F6`), drag and drop with Finder, copy and paste, **New Folder**, **Rename**, **Move to Trash**, swap panes, go to folder, hidden-files toggle.
 - Copy queue with progress, speed, time left, pause, retry of failed items, and an "If an item exists" setting (ask, skip, replace or keep both). Copies are written under a temporary name and renamed when complete.
+
+**Windows app (C++ and Win32)**
+- Same read-only browser as the Linux app, with **Show in Explorer** and **Copy Path**, a path bar you can type in, drives in the sidebar with free space, and light and dark mode.
+- One small program with nothing to install. Never asks for administrator rights.
+- Sizes are the space files take on disk, as Explorer shows; OneDrive files that are only online count as 0.
+- Written to run on Windows 7 SP1 and newer; tested on Windows 11.
 
 **Linux app (GTK 4 and libadwaita)**
 - Same read-only browser as the Mac app, with **Show in Files** and **Copy Path**, drives in the sidebar, and a free/total bar for the current filesystem.
@@ -51,6 +59,10 @@ All builds are on the [releases page](https://github.com/hardbouw/diskscout/rele
 
 ![Folder sizes in the Mac and web app](docs/screenshots/mac-web.png)
 
+**Windows**
+
+![Folder sizes in the Windows app](docs/screenshots/windows.png)
+
 **Android**
 
 <img src="docs/screenshots/android-overview.png" alt="Android overview" width="270"> <img src="docs/screenshots/android-files.png" alt="Android folder sizes" width="270">
@@ -71,9 +83,15 @@ diskscout/
 │   ├── data/         # Desktop file, metainfo, icons
 │   ├── flatpak/      # Flatpak manifest and build script
 │   └── install.sh    # Builds and installs under ~/.local
+├── windows/          # Native Windows app (C++, Win32)
+│   ├── src/          # core/ (scanner, cache), ui/ (window)
+│   ├── tests/        # Unit tests and a command-line scan
+│   └── build.ps1     # Builds and tests both versions
+├── winfs.py          # Reads folders for the web version on Windows
 ├── android/          # Android app (Kotlin, Jetpack Compose)
 │   └── app/src/main/java/app/diskscout/  # data/ (scanning, finder), copy/ (copy engine), ui/ (screens)
 ├── LINUX_PLAN.md     # Design notes for the Linux app
+├── WINDOWS_PLAN.md   # Design notes for the Windows app
 └── PLATFORM_LOG.md   # Changes tracked across all versions
 ```
 
@@ -81,6 +99,7 @@ diskscout/
 
 - **Mac**: Swift (SwiftUI), compiled with `swiftc`; macOS 14 or newer. App version 3.0.
 - **Linux**: Rust (edition 2024) with `gtk4` 0.11 (GTK 4.14 API floor), `libadwaita` 0.9 (libadwaita 1.5 floor), `rustix`, `serde_json`. App version 0.1.0.
+- **Windows**: C++17 and the plain Win32 API, built with MSVC v143, no libraries. App version 0.1.0.
 - **Android**: Kotlin 2.4.21, Jetpack Compose (BOM 2026.09.00) with Material 3, a Java copy engine, Android Gradle Plugin 9.5.1, Gradle 9.9.0; minSdk 26, targetSdk 37. App version 1.2.
 - **Web**: Python 3 standard library, plain JavaScript.
 
@@ -93,6 +112,12 @@ macos/build.sh
 ```
 
 This installs **Disk Scout.app** in `~/Applications`; pass a folder to install elsewhere, for example `macos/build.sh /Applications`. The app is signed with your Apple Development certificate if one is installed, otherwise ad hoc.
+
+**Windows** (needs the Visual Studio 2022 C++ build tools):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\build.ps1
+```
 
 **Linux** (needs Rust and the GTK 4 and libadwaita development packages; these commands come from `linux/README.md` and must be run on Linux):
 
