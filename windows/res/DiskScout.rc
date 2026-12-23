@@ -1,0 +1,107 @@
+// Disk Scout resources: icon, manifest, menus, keyboard shortcuts and version information.
+#pragma code_page(65001)
+
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP ICON "app.ico"
+
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "DiskScout.manifest"
+
+// Every item starts enabled: the window greys out and renames items as it opens each menu
+// (WM_INITMENUPOPUP), and adds the drives to Go. Disabled items would block their shortcuts.
+IDR_MAINMENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&Open\tEnter",                    IDM_OPEN
+        MENUITEM "Show in &Explorer\tCtrl+E",       IDM_SHOW_IN_EXPLORER
+        MENUITEM "&Copy Path\tCtrl+Shift+C",        IDM_COPY_PATH
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit\tAlt+F4",                   IDM_EXIT
+    END
+    POPUP "&Go"
+    BEGIN
+        MENUITEM "&Back\tAlt+Left",                 IDM_BACK
+        MENUITEM "&Forward\tAlt+Right",             IDM_FORWARD
+        MENUITEM "&Enclosing Folder\tAlt+Up",       IDM_ENCLOSING_FOLDER
+        MENUITEM SEPARATOR
+        MENUITEM "&Home\tAlt+Home",                 IDM_HOME
+        MENUITEM SEPARATOR
+        MENUITEM "&Type a Path…\tCtrl+L",           IDM_TYPE_PATH
+        MENUITEM "C&hoose Folder…",                 IDM_CHOOSE_FOLDER
+        MENUITEM SEPARATOR
+        MENUITEM "&Refresh\tF5",                    IDM_REFRESH
+    END
+    POPUP "&Sizes"
+    BEGIN
+        MENUITEM "&Calculate Sizes\tCtrl+K",        IDM_CALCULATE
+        MENUITEM "&Recalculate Everything Here\tCtrl+Shift+K", IDM_RECALCULATE_ALL
+        MENUITEM SEPARATOR
+        MENUITEM "&Auto-calculate",                 IDM_AUTO_CALCULATE
+        POPUP "&Depth"
+        BEGIN
+            MENUITEM "&1 level",                    IDM_DEPTH_1
+            MENUITEM "&2 levels",                   IDM_DEPTH_2
+            MENUITEM "&3 levels",                   IDM_DEPTH_3
+            MENUITEM "&4 levels",                   IDM_DEPTH_4
+            MENUITEM "&5 levels",                   IDM_DEPTH_5
+            MENUITEM "&6 levels",                   IDM_DEPTH_6
+        END
+        MENUITEM SEPARATOR
+        MENUITEM "&Forget Remembered Sizes",        IDM_FORGET_SIZES
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Keyboard Shortcuts\tF1",         IDM_SHORTCUTS
+        MENUITEM SEPARATOR
+        MENUITEM "&About Disk Scout",               IDM_ABOUT
+    END
+END
+
+// Enter, Backspace and Ctrl+C are handled by the table itself, so they keep working
+// normally in the path box.
+IDR_ACCELERATORS ACCELERATORS
+BEGIN
+    "E",        IDM_SHOW_IN_EXPLORER,   VIRTKEY, CONTROL
+    "C",        IDM_COPY_PATH,          VIRTKEY, CONTROL, SHIFT
+    VK_LEFT,    IDM_BACK,               VIRTKEY, ALT
+    VK_RIGHT,   IDM_FORWARD,            VIRTKEY, ALT
+    VK_UP,      IDM_ENCLOSING_FOLDER,   VIRTKEY, ALT
+    VK_HOME,    IDM_HOME,               VIRTKEY, ALT
+    "L",        IDM_TYPE_PATH,          VIRTKEY, CONTROL
+    "D",        IDM_TYPE_PATH,          VIRTKEY, ALT
+    VK_F4,      IDM_TYPE_PATH,          VIRTKEY
+    VK_F5,      IDM_REFRESH,            VIRTKEY
+    "R",        IDM_REFRESH,            VIRTKEY, CONTROL
+    "K",        IDM_CALCULATE,          VIRTKEY, CONTROL
+    "K",        IDM_RECALCULATE_ALL,    VIRTKEY, CONTROL, SHIFT
+    VK_F1,      IDM_SHORTCUTS,          VIRTKEY
+END
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     DS_VERSION_MAJOR, DS_VERSION_MINOR, DS_VERSION_PATCH, 0
+PRODUCTVERSION  DS_VERSION_MAJOR, DS_VERSION_MINOR, DS_VERSION_PATCH, 0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Disk Scout"
+            VALUE "FileVersion", DS_VERSION_STRING
+            VALUE "InternalName", "DiskScout"
+            VALUE "OriginalFilename", "DiskScout.exe"
+            VALUE "ProductName", "Disk Scout"
+            VALUE "ProductVersion", DS_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

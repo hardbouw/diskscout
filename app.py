@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import secrets
+import shutil
 import stat
 import subprocess
 import sys
@@ -20,13 +21,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    import winfs
+
 
 APP_ID = "diskscout"
 APP_VERSION = "2.0"  # also WEB_VERSION in web/app.js (shown on the About page)
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 WEB_DIR = Path(__file__).resolve().parent / "web"
-CACHE_FILE = Path.home() / "Library" / "Caches" / "DiskScout" / "sizes.json"
+if WINDOWS:
+    CACHE_FILE = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "DiskScout" / "sizes.json"
+else:
+    CACHE_FILE = Path.home() / "Library" / "Caches" / "DiskScout" / "sizes.json"
 CACHE_MAX_AGE = 30 * 24 * 3600  # forget sizes older than 30 days
 REUSE_SECONDS = 15 * 60  # automatic scans reuse subfolder totals newer than this
 DEFAULT_DEPTH = 3
@@ -47,20 +55,42 @@ def disk_bytes(file_stat: os.stat_result) -> int:
     return max(0, blocks * 512) if blocks is not None else max(0, file_stat.st_size)
 
 
+def is_root(path: str) -> bool:
+    """True for "/" and for Windows drive roots such as "C:\\"."""
+    return os.path.dirname(path) == path
+
+
 def split_path(path: str) -> tuple[str, str]:
-    if path == "/":
-        return "", "/"
+    if is_root(path):
+        return "", path
     return os.path.dirname(path), os.path.basename(path)
+
+
+def parent_of(path: str) -> str | None:
+    return None if is_root(path) else os.path.dirname(path)
 
 
 def relative_depth(path: str, base: str) -> int | None:
     """How many levels `path` sits below `base`, or None if it is outside it."""
     if path == base:
         return 0
-    prefix = base if base.endswith("/") else base + "/"
+    prefix = base if base.endswith(os.sep) else base + os.sep
     if not path.startswith(prefix):
         return None
-    return len(path[len(prefix):].split("/"))
+    return len(path[len(prefix):].split(os.sep))
+
+
+def crumbs(path: str) -> list[dict]:
+    """The folders from the root down to `path`, for the path bar."""
+    chain = [path]
+    while not is_root(chain[-1]):
+        chain.append(os.path.dirname(chain[-1]))
+    chain.reverse()
+    root = chain[0]
+    root_name = "Computer" if root == "/" else root.rstrip("\\/") or root
+    return [{"name": root_name, "path": root}] + [
+        {"name": os.path.basename(item), "path": item} for item in chain[1:]
+    ]
 
 
 class SizeCache:
@@ -92,7 +122,7 @@ class SizeCache:
             return
         current = path
         with self.lock:
-            while current != "/":
+            while not is_root(current):
                 current = os.path.dirname(current)
                 parent, name = split_path(current)
                 value = self.data.get(parent, {}).get(name)
@@ -101,7 +131,7 @@ class SizeCache:
 
     def load(self) -> None:
         try:
-            raw = json.loads(self.file.read_text())
+            raw = json.loads(self.file.read_text(encoding="utf-8"))
             entries = raw.get("entries", {}) if raw.get("version") == 1 else {}
         except (OSError, ValueError, AttributeError):
             return
@@ -126,7 +156,7 @@ class SizeCache:
         try:
             self.file.parent.mkdir(parents=True, exist_ok=True)
             temporary = self.file.with_suffix(".tmp")
-            temporary.write_text(payload)
+            temporary.write_text(payload, encoding="utf-8")
             os.replace(temporary, self.file)
         except OSError as error:
             print(f"Could not save size cache: {error}", file=sys.stderr)
@@ -149,6 +179,8 @@ class ScanJob:
         self.started = time.time()
         self.finished: float | None = None
         self.cancel_event = threading.Event()
+        # On Windows, hard links are recognised by file ID, which only NTFS and ReFS make unique.
+        self.unique_ids = WINDOWS and winfs.has_unique_file_ids(path)
 
     @property
     def active(self) -> bool:
@@ -178,7 +210,10 @@ CURRENT_JOB: ScanJob | None = None
 
 
 def read_directory(job: ScanJob, path: str, frame_dev: int | None, seen: set) -> tuple[int, list]:
-    """Sum the files directly inside `path` and list the subfolders to walk next."""
+    """Sum the files directly inside `path` and list the subfolders to walk next.
+
+    Each subfolder is (path, the folder's own bytes, its device).
+    """
     total = 0
     subfolders = []
     try:
@@ -199,7 +234,7 @@ def read_directory(job: ScanJob, path: str, frame_dev: int | None, seen: set) ->
                         continue
                     if frame_dev is not None and item.path == FIRMLINKED_DATA_VOLUME:
                         continue
-                    subfolders.append((item.path, info))
+                    subfolders.append((item.path, disk_bytes(info), info.st_dev))
                     continue
                 if info.st_nlink > 1:
                     key = (info.st_dev, info.st_ino)
@@ -210,6 +245,40 @@ def read_directory(job: ScanJob, path: str, frame_dev: int | None, seen: set) ->
     except OSError:
         job.errors += 1
     return total, subfolders
+
+
+def read_directory_windows(job: ScanJob, path: str, frame_dev: int | None, seen: set) -> tuple[int, list]:
+    """The Windows version of read_directory, reading each folder in one pass with file IDs.
+
+    Links, junctions and mount points are never followed, so a scan stays on one volume
+    without comparing devices. Folders count no bytes of their own.
+    """
+    total = 0
+    subfolders = []
+    try:
+        entries = winfs.list_entries(path)
+    except OSError:
+        job.errors += 1
+        return total, subfolders
+    prefix = path if path.endswith(os.sep) else path + os.sep
+    for name, attributes, allocated, _modified, file_id, tag in entries:
+        job.scanned += 1
+        if winfs.is_link(attributes, tag):
+            continue
+        if attributes & winfs.FILE_ATTRIBUTE_DIRECTORY:
+            subfolders.append((prefix + name, 0, None))
+            continue
+        if job.unique_ids:
+            # Hard links share a file ID; count the file the first time it's met.
+            if file_id in seen:
+                continue
+            seen.add(file_id)
+        total += allocated
+    return total, subfolders
+
+
+if WINDOWS:
+    read_directory = read_directory_windows  # noqa: F811
 
 
 def run_scan(job: ScanJob) -> None:
@@ -229,8 +298,9 @@ def run_scan(job: ScanJob) -> None:
         return
 
     root_total, root_children = read_directory(job, job.path, None, seen)
+    root_bytes = 0 if WINDOWS else disk_bytes(root_info)
     # Each frame: [path, depth, device, running total, subfolders still to walk]
-    stack = [[job.path, 0, None, disk_bytes(root_info) + root_total, root_children]]
+    stack = [[job.path, 0, None, root_bytes + root_total, root_children]]
     previous_root = CACHE.get(job.path)
     try:
         while stack:
@@ -239,7 +309,7 @@ def run_scan(job: ScanJob) -> None:
                 break
             frame = stack[-1]
             if frame[4]:
-                child_path, child_info = frame[4].pop()
+                child_path, child_bytes, child_dev = frame[4].pop()
                 child_depth = frame[1] + 1
                 if child_depth == 1:
                     job.current = child_path
@@ -248,8 +318,8 @@ def run_scan(job: ScanJob) -> None:
                     if remembered and time.time() - remembered[1] < REUSE_SECONDS:
                         frame[3] += remembered[0]
                         continue
-                total, children = read_directory(job, child_path, child_info.st_dev, seen)
-                stack.append([child_path, child_depth, child_info.st_dev, disk_bytes(child_info) + total, children])
+                total, children = read_directory(job, child_path, child_dev, seen)
+                stack.append([child_path, child_depth, child_dev, child_bytes + total, children])
                 continue
             stack.pop()
             if frame[1] <= job.depth:
@@ -288,18 +358,46 @@ def validate_directory(raw_path: str) -> str:
     if not os.path.isabs(raw_path):
         raise ValueError("The requested path must be absolute.")
     path = os.path.abspath(os.path.normpath(raw_path))
+    if WINDOWS and path[1:2] == ":":
+        path = path[0].upper() + path[1:]  # one spelling per drive, so remembered sizes match
     try:
         info = os.lstat(path)
     except OSError as error:
         raise OSError(error.errno, error.strerror, path) from error
     if stat.S_ISLNK(info.st_mode):
         raise ValueError("Symbolic links are not followed.")
+    if WINDOWS and winfs.stat_is_link(info):
+        raise ValueError("Links and junctions are not followed.")
     if not stat.S_ISDIR(info.st_mode):
         raise NotADirectoryError(path)
     return path
 
 
+def list_directory_windows(path: str) -> list[dict]:
+    remembered = CACHE.children(path)
+    prefix = path if path.endswith(os.sep) else path + os.sep
+    entries = []
+    for name, attributes, allocated, modified, _file_id, tag in winfs.list_entries(path):
+        kind = winfs.entry_kind(attributes, tag)
+        row = {
+            "name": name,
+            "path": prefix + name,
+            "kind": kind,
+            "bytes": allocated,
+            "sizedAt": None,
+            "modified": modified,
+            "error": None,
+        }
+        if kind == "folder":
+            known = remembered.get(name)
+            row["bytes"], row["sizedAt"] = known if known else (None, None)
+        entries.append(row)
+    return entries
+
+
 def list_directory(path: str) -> list[dict]:
+    if WINDOWS:
+        return list_directory_windows(path)
     remembered = CACHE.children(path)
     entries = []
     with os.scandir(path) as iterator:
@@ -334,14 +432,32 @@ def list_directory(path: str) -> list[dict]:
 
 
 def volume_usage(path: str) -> dict | None:
+    # statvfs's f_blocks and f_bavail on the Mac; GetDiskFreeSpaceEx on Windows.
     try:
-        info = os.statvfs(path)
+        usage = shutil.disk_usage(path)
     except OSError:
         return None
-    total = info.f_blocks * info.f_frsize
-    if total <= 0:
+    if usage.total <= 0:
         return None
-    return {"total": total, "free": info.f_bavail * info.f_frsize}
+    return {"total": usage.total, "free": usage.free}
+
+
+def location_roots() -> list[dict]:
+    home = str(Path.home())
+    roots = [{"name": "Home", "path": home}]
+    if WINDOWS:
+        return roots + winfs.drives()
+    roots.append({"name": "Computer", "path": "/"})
+    if os.path.isdir("/Volumes"):
+        roots.append({"name": "Volumes", "path": "/Volumes"})
+    return roots
+
+
+def reveal(path: str) -> None:
+    if WINDOWS:
+        winfs.reveal(path)
+    else:
+        subprocess.run(["/usr/bin/open", "-R", path], check=False, timeout=10)
 
 
 def folder_sizes(path: str) -> dict:
@@ -413,18 +529,13 @@ class DiskScoutHandler(BaseHTTPRequestHandler):
                 return
 
             if request.path == "/api/roots":
-                home = str(Path.home())
-                roots = [
-                    {"name": "Home", "path": home},
-                    {"name": "Computer", "path": "/"},
-                ]
-                if os.path.isdir("/Volumes"):
-                    roots.append({"name": "Volumes", "path": "/Volumes"})
                 self.send_json(HTTPStatus.OK, {
-                    "roots": roots,
+                    "roots": location_roots(),
                     "defaultDepth": DEFAULT_DEPTH,
                     "maxDepth": MAX_DEPTH,
                     "background": getattr(self.server, "background", False),
+                    "system": "Windows" if WINDOWS else "macOS",
+                    "fileManager": "Explorer" if WINDOWS else "Finder",
                 })
                 return
 
@@ -433,7 +544,8 @@ class DiskScoutHandler(BaseHTTPRequestHandler):
                 total = CACHE.get(path)
                 self.send_json(HTTPStatus.OK, {
                     "path": path,
-                    "parent": os.path.dirname(path) if path != "/" else None,
+                    "parent": parent_of(path),
+                    "crumbs": crumbs(path),
                     "entries": list_directory(path),
                     "total": {"bytes": total[0], "sizedAt": total[1]} if total else None,
                     "volume": volume_usage(path),
@@ -499,7 +611,7 @@ class DiskScoutHandler(BaseHTTPRequestHandler):
                 raw = str(body.get("path", ""))
                 if not os.path.isabs(raw) or not os.path.lexists(raw):
                     raise ValueError("That item no longer exists.")
-                subprocess.run(["/usr/bin/open", "-R", os.path.normpath(raw)], check=False, timeout=10)
+                reveal(os.path.normpath(raw))
                 self.send_json(HTTPStatus.OK, {"ok": True})
                 return
 
@@ -571,6 +683,37 @@ def watch_for_idle(server: ThreadingHTTPServer) -> None:
             return
 
 
+def wait_for_process(pid: int) -> None:
+    """Return once process `pid` has exited."""
+    if WINDOWS:
+        import ctypes
+
+        synchronize, infinite = 0x00100000, 0xFFFFFFFF
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        handle = kernel32.OpenProcess(synchronize, False, pid)
+        if handle:
+            kernel32.WaitForSingleObject(handle, infinite)
+        return
+    while True:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        except PermissionError:
+            pass
+        time.sleep(2)
+
+
+def exit_with(server: ThreadingHTTPServer, pid: int) -> None:
+    wait_for_process(pid)
+    # The process that read this server's output is usually the one that just exited, so
+    # writing to stdout now would fail on the broken pipe. Make print() a no-op instead.
+    sys.stdout = sys.stderr = None
+    server.shutdown()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Disk Scout: explore what's using your disk space.")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -579,6 +722,12 @@ def main() -> None:
         "--background",
         action="store_true",
         help=f"quiet mode for the launcher app: stop after {IDLE_TIMEOUT // 60} idle minutes",
+    )
+    parser.add_argument(
+        "--exit-with",
+        type=int,
+        metavar="PID",
+        help="stop when this process exits (used by the Windows app), instead of after idle minutes",
     )
     args = parser.parse_args()
     url = f"http://{HOST}:{args.port}"
@@ -597,7 +746,9 @@ def main() -> None:
     CACHE.load()
 
     print(f"Disk Scout is running at {url}")
-    if args.background:
+    if args.exit_with:
+        threading.Thread(target=exit_with, args=(server, args.exit_with), daemon=True).start()
+    elif args.background:
         threading.Thread(target=watch_for_idle, args=(server,), daemon=True).start()
     else:
         print("Press Ctrl+C to stop the server.")
