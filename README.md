@@ -10,14 +10,12 @@ Disk Scout shows the size of every folder and file so you can see where your sto
 
 | Platform | Download | Version |
 |---|---|---|
-| Android 8+ | [DiskScout-1.2.apk](https://github.com/hardbouw/diskscout/releases/download/android-v1.2/DiskScout-1.2.apk) (1.6 MB) | 1.2 |
-| macOS 14+ (Apple silicon) | [DiskScout-3.0-mac-arm64.zip](https://github.com/hardbouw/diskscout/releases/download/mac-v3.0/DiskScout-3.0-mac-arm64.zip) (0.5 MB) | 3.0 |
-| Linux | build from source (see below) | 0.1.0 |
+| Android 8+ | [DiskScout-1.2.1.apk](https://github.com/hardbouw/diskscout/releases/download/android-v1.2.1/DiskScout-1.2.1.apk) (1.6 MB) | 1.2.1 |
+| macOS 14+ (Apple silicon) | [DiskScout-3.0.1-mac-arm64.zip](https://github.com/hardbouw/diskscout/releases/download/mac-v3.0.1/DiskScout-3.0.1-mac-arm64.zip) (1 MB) | 3.0.1 |
+| Fedora 45 (x86_64) | [diskscout-0.1.0-20.fc45.x86_64.rpm](https://github.com/hardbouw/diskscout/releases/download/linux-v0.1.0/diskscout-0.1.0-20.fc45.x86_64.rpm) (0.6 MB) | 0.1.0 |
 | Web | run locally with `python3 app.py` | – |
 
-All builds are on the [releases page](https://github.com/hardbouw/diskscout/releases). The Mac app is not notarised: the first time, right-click it and choose **Open**.
-
-> This repository is private: the download links need access to the repo.
+All builds are on the [releases page](https://github.com/hardbouw/diskscout/releases). The Mac app is not notarised, so macOS blocks it the first time: open it once, then choose **Open Anyway** under **System Settings → Privacy & Security**.
 
 ## Features
 
@@ -155,9 +153,9 @@ Disk Scout is a free app by Hardus Bouwer. It has no accounts, and nothing is up
 - **Support my work:** a small gift keeps these apps free. Pay any amount with PayShap (ShapID `0723755590@fnb`), or e-mail for bank details.
 - **Get in touch:** [apps@hbit.co.za](mailto:apps@hbit.co.za) · [hbit.co.za](https://hbit.co.za). Questions, ideas or a bug? No sign-up, it goes straight to me.
 - **Built with Claude:** designed and directed by Hardus Bouwer; the code was written with Claude Code by Anthropic.
-- **More apps:** Free: Disk Scout, DroidDeck, PhotoMark, ReaderDeck, CodeDeck, ScanDeck, SpeedDeck, Image Preparer, WatchDesk. For businesses: ServiceDeck, Toolify, MailDeck.
+- **More apps:** Free: [Disk Scout](https://github.com/hardbouw/diskscout), [DroidDeck](https://github.com/hardbouw/droiddeck), [Photo Measure](https://github.com/hardbouw/photo-measure), [ImagePrinter](https://github.com/hardbouw/ImagePrinter), [PhotoMark](https://github.com/hardbouw/photomark), [ReaderDeck](https://github.com/hardbouw/readerdeck), [Sonoff Dashboard](https://github.com/hardbouw/sonoff-dashboard), [ScanDeck](https://github.com/hardbouw/scandeck), [CodeDeck](https://github.com/hardbouw/codedeck), [SpeedDeck](https://github.com/hardbouw/speeddeck), [Keyboard Cleaner](https://github.com/hardbouw/keyboard-cleaner), WatchDesk, YoutubeDeck. For businesses: ServiceDeck, Toolify, MailDeck.
 - **Need a custom app?** [E-mail me](mailto:apps@hbit.co.za?subject=I%20need%20a%20custom%20app).
-- **Changelog:** latest Android version 1.2 (December 2026): Select all now turns into Select none, so a second press clears the selection. Version 1.1 added the large file finder and the duplicate checker.
+- **Changelog:** Android 1.2.1 and Mac 3.0.1 (December 2026) list my other free apps on the About page. Android 1.2: Select all now turns into Select none, so a second press clears the selection. Version 1.1 added the large file finder and the duplicate checker.
 
 ## Author
 
