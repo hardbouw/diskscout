@@ -7,6 +7,14 @@
   "priceLabel": "free",
   "copyrightYear": "2026",
   "changelog": [
+    {
+      "version": "1.2.1",
+      "date": "December 2026",
+      "credit": "Hardus Bouwer",
+      "items": [
+        "A new About page, with links to my other free apps and their source code on GitHub"
+      ]
+    },
     {"version": "1.2", "date": "December 2026", "credit": "Reported by Arnold Muller", "items": [
       "Select all now turns into Select none, so a second press clears the selection"
     ]},

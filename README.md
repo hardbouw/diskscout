@@ -1,77 +1,164 @@
 # Disk Scout
 
-Disk Scout is a small app for finding large files and folders. On the Mac it comes as a native SwiftUI app and as the original web version (a local Python server with a browser interface). There's also a native Linux app in [`linux/`](linux/) and an Android version in [`android/`](android/). Nothing is uploaded. The web and Linux versions are read-only. The native Mac app and the Android app are also dual-pane file managers that copy, move and rename files and make new folders (they replace FileCopier; see [`android/README.md`](android/README.md) for Android). The Android app also has a large file finder and a duplicate finder with delete, and an About tab.
+Find what is using your disk space, on Mac, Linux, Android and in the browser.
 
-## Run it
+## Description
 
-### Native Mac app (recommended)
+Disk Scout shows the size of every folder and file so you can see where your storage has gone. The Mac and Android apps are also dual-pane file managers that copy and move files with a queue. The Android app adds a large file finder and a duplicate finder with delete. Nothing is uploaded; the web and Linux versions are read-only.
+
+## Download
+
+| Platform | Download | Version |
+|---|---|---|
+| Android 8+ | [DiskScout-1.2.apk](https://github.com/hardbouw/diskscout/releases/download/android-v1.2/DiskScout-1.2.apk) (1.6 MB) | 1.2 |
+| macOS 14+ (Apple silicon) | [DiskScout-3.0-mac-arm64.zip](https://github.com/hardbouw/diskscout/releases/download/mac-v3.0/DiskScout-3.0-mac-arm64.zip) (0.5 MB) | 3.0 |
+| Linux | build from source (see below) | 0.1.0 |
+| Web | run locally with `python3 app.py` | – |
+
+All builds are on the [releases page](https://github.com/hardbouw/diskscout/releases). The Mac app is not notarised: the first time, right-click it and choose **Open**.
+
+> This repository is private: the download links need access to the repo.
+
+## Features
+
+**Folder sizes (all versions)**
+- Browse Home, Computer and mounted volumes with a size, a size bar and a modified date for each item; sort by size or name.
+- **Calculate** folder sizes in the background, one calculation at a time, with progress and a Stop button.
+- **Auto-calculate** (calculate when you open a folder that has no size yet) and **Depth** (how many levels of subfolders one calculation remembers).
+- Sizes are remembered between sessions (entries older than 30 days are dropped); automatic calculations reuse subfolder totals from the last 15 minutes. **Recalculate** gives fresh numbers.
+- Symbolic links are not followed, hard-linked files are counted once, and scans stay on one volume (on Linux, one filesystem, using `/proc/self/mountinfo`).
+
+**Mac app (SwiftUI)**
+- Sidebar with mounted volumes, Finder icons, **Show in Finder**, **Copy Path**, **Calculate Size**, and Go and Sizes menus with shortcuts.
+- Dual-pane file manager: copy and move between panes (`F5`/`F6`), drag and drop with Finder, copy and paste, **New Folder**, **Rename**, **Move to Trash**, swap panes, go to folder, hidden-files toggle.
+- Copy queue with progress, speed, time left, pause, retry of failed items, and an "If an item exists" setting (ask, skip, replace or keep both). Copies are written under a temporary name and renamed when complete.
+
+**Linux app (GTK 4 and libadwaita)**
+- Same read-only browser as the Mac app, with **Show in Files** and **Copy Path**, drives in the sidebar, and a free/total bar for the current filesystem.
+- Never asks for administrator rights: folders it cannot read are counted as unreadable.
+- Installs for your user, or as a Flatpak.
+
+**Android app (Jetpack Compose)**
+- **Overview**: used, free and total storage, and a breakdown into apps, images, videos, audio, other files and system (needs Usage access).
+- **Files**: browse shared storage with sizes, rename, new folder, open, copy path, plus a **Dual pane** mode with a copy and move queue that keeps running in the background.
+- **Clean up**: large file finder and duplicate finder (size, then SHA-256 of both ends, then of the whole file), with delete after confirmation. It never deletes every copy of a duplicate set.
+- **Apps**: each installed app's size, split into app, data and cache.
+- **About** tab.
+
+**Web version**
+- A local Python server with a browser interface, bound to `127.0.0.1` only, using the standard library; no packages needed. Shares the same remembered sizes as the Mac app.
+
+## Screenshots
+**Mac and web app**
+
+![Folder sizes in the Mac and web app](docs/screenshots/mac-web.png)
+
+**Android**
+
+<img src="docs/screenshots/android-overview.png" alt="Android overview" width="270"> <img src="docs/screenshots/android-files.png" alt="Android folder sizes" width="270">
+
+Shown with a demo folder.
+
+## Project structure
+
+```
+diskscout/
+├── app.py            # Web version: local Python server (standard library only)
+├── web/              # Web version: HTML, CSS and JavaScript
+├── macos/            # Native Mac app
+│   ├── Sources/      # SwiftUI app, scanner, copy engine and copy queue
+│   └── build.sh      # Compiles with swiftc and installs Disk Scout.app
+├── linux/            # Native Linux app (Rust, GTK 4, libadwaita)
+│   ├── src/          # Scanner, mount handling, cache, window
+│   ├── data/         # Desktop file, metainfo, icons
+│   ├── flatpak/      # Flatpak manifest and build script
+│   └── install.sh    # Builds and installs under ~/.local
+├── android/          # Android app (Kotlin, Jetpack Compose)
+│   └── app/src/main/java/app/diskscout/  # data/ (scanning, finder), copy/ (copy engine), ui/ (screens)
+├── LINUX_PLAN.md     # Design notes for the Linux app
+└── PLATFORM_LOG.md   # Changes tracked across all versions
+```
+
+## Tech stack
+
+- **Mac**: Swift (SwiftUI), compiled with `swiftc`; macOS 14 or newer. App version 3.0.
+- **Linux**: Rust (edition 2024) with `gtk4` 0.11 (GTK 4.14 API floor), `libadwaita` 0.9 (libadwaita 1.5 floor), `rustix`, `serde_json`. App version 0.1.0.
+- **Android**: Kotlin 2.4.21, Jetpack Compose (BOM 2026.09.00) with Material 3, a Java copy engine, Android Gradle Plugin 9.5.1, Gradle 9.9.0; minSdk 26, targetSdk 37. App version 1.2.
+- **Web**: Python 3 standard library, plain JavaScript.
+
+## Build & run locally
+
+**Mac** (needs Xcode or the Command Line Tools):
 
 ```sh
 macos/build.sh
 ```
 
-This compiles the native SwiftUI app in [`macos/`](macos/) (it needs Xcode or the Command Line Tools) and installs **Disk Scout.app** in `~/Applications`, so you can open it from Spotlight, Launchpad or Finder. It doesn't need Python or a browser. Pass a folder to install it somewhere else, for example `macos/build.sh /Applications`. Run the script again after changing the Swift sources.
+This installs **Disk Scout.app** in `~/Applications`; pass a folder to install elsewhere, for example `macos/build.sh /Applications`. The app is signed with your Apple Development certificate if one is installed, otherwise ad hoc.
 
-The app is signed ad hoc, not with a developer certificate. macOS may ask for access to folders such as Documents the first time it measures them. To measure protected folders such as Mail or Safari data, add Disk Scout under System Settings › Privacy & Security › Full Disk Access (use the **Allow Full Disk Access…** link in the app). After a rebuild, macOS may ask again.
+**Linux** (needs Rust and the GTK 4 and libadwaita development packages; these commands come from `linux/README.md` and must be run on Linux):
 
-Extras in the native app: a sidebar with mounted volumes, Finder icons, a Modified column, right-click **Show in Finder**, **Copy Path** and **Calculate Size**, double-click to open files, and Go/Sizes menus with shortcuts (`⌘[` `⌘]` back/forward, `⌘↑` enclosing folder, `⌘K` calculate, `⇧⌘K` recalculate everything). Sizes use decimal units, as Finder does.
-
-#### Dual-pane file manager (Mac app)
-
-The Mac app includes everything from the retired **FileCopier** app (its copy engine and copy queue were merged in on 2026-12-06).
-
-- **View › Dual Pane** (`⇧⌘2`, or the split button in the toolbar) shows two folders side by side. The active pane has a green bar along its top; click a pane, or press `Tab` (or `⌃Tab`), to switch. The sidebar, toolbar and Go menu act on the active pane. **File › Swap Panes** (`⌘U`) swaps the two folders, and **View › Show Same Folder in Other Pane** (`⌥⌘=`) lines them up.
-- **File › Copy to Other Pane** (`F5`) and **Move to Other Pane** (`F6`), the toolbar arrows, or right-click. **Drag and drop** works between the panes and with Finder both ways; hold `⌘` while dropping to move. **Edit › Copy** and **Paste** (`⌘C`, `⌘V`) work with Finder's clipboard; pasting into the same folder makes duplicates, as in Finder.
-- **Copy queue** (View › Copy Queue, `⌥⌘J`): every copy or move becomes a job that runs in turn, with progress, speed and time left, and the status of every file (filter by Remaining, Copied or Issues). **Pause** stops between chunks; **Retry Failed Items** puts failed or cancelled files back in line; quitting asks first while work is left. When the panel is hidden, a bar under the panes shows the running job.
-- **If an item exists** (File menu or the queue panel): **Ask Each Time** (default), **Skip Existing**, **Replace Existing** or **Keep Both**. Folders with the same name are always merged and the choice applies to the files inside; Keep Both on a folder copies it under a new name (`Photos 2`). Replace overwrites the existing file.
-- Copies are written under a hidden temporary name and renamed into place only when complete, so a stopped copy never leaves a half-written file. On the same APFS volume files are cloned (instant, no extra space). Moves on one volume are a single rename; across volumes the original is removed only after its copy is in place. Free space is checked before starting, and the Mac doesn't sleep while a job runs.
-- **New Folder…** (`⇧⌘N`, or the folder-plus button in the toolbar), **Rename…** (`F2`) and **Move to Trash** (`⌘⌫`). `Return` opens the selection, `⌫` goes to the enclosing folder, **Go › Go to Folder…** (`⇧⌘G`) takes a typed path (`~` works), and **View › Hidden Files** (`⇧⌘.`) hides or shows names starting with a dot, per pane. Desktop, Documents, Downloads and Applications are in the sidebar and the Go menu.
-- Panes refresh by themselves when files change, in Disk Scout or in Finder, and remembered folder sizes are carried along with copied, moved and renamed folders.
-- On most Macs the function keys need `fn` (`fn F5`) unless *Use F1, F2, etc. keys as standard function keys* is on in System Settings › Keyboard.
-
-### Native Linux app
+```sh
+sudo dnf install -y cargo rust gtk4-devel libadwaita-devel
+```
 
 ```sh
 linux/install.sh
 ```
 
-This builds the GTK 4 / libadwaita app in [`linux/`](linux/) and installs it for your user under `~/.local`, so **Disk Scout** appears in the GNOME app grid. It needs Rust and the GTK 4 and libadwaita development packages; [`linux/README.md`](linux/README.md) has the one-line `dnf` and `apt` commands, the Flatpak build for other distros, and `linux/uninstall.sh`. No administrator access is needed, and the app never asks for it: folders that belong to other users or the system are counted as unreadable.
+On Ubuntu 24.04 or newer, or Debian 13 or newer, install Rust from rustup, then `sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev`. Tests and a run from the source tree:
 
-The Linux app has the same features as the Mac app, with **Show in Files** instead of Show in Finder, the Go and Sizes items in the main menu (**☰**), and Ctrl in place of ⌘ (`Alt+←` `Alt+→` back/forward, `Alt+↑` enclosing folder, `Ctrl+K` calculate, `Ctrl+Shift+K` recalculate everything, `Ctrl+?` for all shortcuts). Remembered sizes are kept in `~/.cache/diskscout/sizes.json`, in the same format as the Mac app's.
+```sh
+cd linux && cargo test
+```
 
-### Web version
+```sh
+cd linux && cargo run
+```
 
-The original browser version still works and shares the same remembered sizes:
+Flatpak (needs `flatpak-builder`):
+
+```sh
+flatpak install --user flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08
+```
+
+```sh
+linux/flatpak/build.sh
+```
+
+**Android** (needs Android Studio's SDK with the Android 17 / API 37 platform and a full JDK 17 or newer that includes `jlink`):
+
+```sh
+cd android && ./gradlew assembleRelease
+```
+
+The APK is copied to `android/app/build/outputs/apk/release/Disk Scout 1.2.apk`. `./gradlew assembleDebug` builds `Disk Scout 1.2 debug.apk`, and `./gradlew installRelease` builds and installs over adb. The release key is read from `android/keystore.properties` (properties `storeFile`, `storePassword`, `keyAlias`, `keyPassword`), which is git-ignored together with the keystore and is never in the repo. Without that file, the release build falls back to the debug key. Release and debug builds are signed with different keys, so switching between them needs an uninstall first.
+
+**Web**:
 
 ```sh
 python3 app.py
 ```
 
-It opens at <http://127.0.0.1:8765>. Press `Ctrl+C` to stop it. Options: `--port 9000`, `--no-browser`, and `--background` (quiet, and stops after 20 idle minutes).
+It opens at <http://127.0.0.1:8765>. Options: `--port 9000`, `--no-browser`, `--background`.
 
-## Use it
+## Deployment notes
 
-- Start in **Home**, or jump to **Computer** or a volume (the sidebar in the Mac and Linux apps, **Go to…** on the web).
-- Click a folder to open it. Back and forward work as in Finder. `⌘↑` goes up one folder.
-- **Auto-calculate** works out folder sizes as soon as you open a folder that hasn't been calculated. Turn it off to calculate only when you select **Calculate folder sizes**.
-- **Depth** sets how many levels of subfolders to remember from one calculation. With depth 3, calculating Home also gives you the sizes inside `Library`, `Library/Containers` and `Library/Containers/*` straight away.
-- Sizes are remembered, including after a restart (`~/Library/Caches/DiskScout/sizes.json`, entries older than 30 days are dropped). Select **Recalculate** for fresh numbers. Automatic calculations reuse subfolder totals from the last 15 minutes to save time.
-- Click a column heading to sort by size or name. Use **Show in Finder** to reveal an item.
+- **Android**: sideload the APK (`adb install -r` with the APK from the build step, or copy it to the phone and open it from a file manager).
+- **Linux**: `linux/install.sh` installs for your user under `~/.local`; `linux/uninstall.sh` removes it. The Flatpak build also writes `linux/flatpak/diskscout.flatpak`, a single file for other distros. The Flatpak shows Home and drives but not Computer, because `/` inside the sandbox is not the host's.
+- **Mac**: the app is built and installed locally; it is not notarised. macOS may ask for access to protected folders (System Settings › Privacy & Security › Full Disk Access).
 
-## How sizes are counted
+## About
 
-- Disk usage uses allocated blocks when macOS reports them, which can differ from a file's displayed/logical size.
-- Symbolic links aren't followed, and hard-linked files are counted once.
-- Scans stay on one volume, and skip `/System/Volumes/Data`, which macOS already shows through `/Users`, `/Applications` and the other firmlinked folders. Calculating **Computer** therefore doesn't count your data twice.
-- macOS may deny access to some protected folders; those are counted in the scan's unreadable-item total.
-- **On Linux**, scans stay on one filesystem but do cross into its other mounts, so **Computer** includes `/home` when it's a btrfs subvolume of the same disk (as on Fedora). Virtual filesystems such as `/proc`, `/sys` and `/tmp` show as **Not on disk**, other partitions and drives (such as `/boot`) as **Other drive**, and bind mounts as **Shown twice**; none of these are counted. Symbolic links aren't followed, but each link's own space is counted, as `du` does. Totals match `du`; on btrfs, compressed and reflinked files count at their uncompressed size, and snapshots inside a scanned folder are counted in full.
+Disk Scout is a free app by Hardus Bouwer. It has no accounts, and nothing is uploaded.
 
-The web version's server binds only to `127.0.0.1`, rejects requests from other websites, and uses Python's standard library; no packages or administrator access are required. If macOS asks for access to a protected location, grant it only if you want to inspect that location.
+- **Support my work:** a small gift keeps these apps free. Pay any amount with PayShap (ShapID `0723755590@fnb`), or e-mail for bank details.
+- **Get in touch:** [apps@hbit.co.za](mailto:apps@hbit.co.za) · [hbit.co.za](https://hbit.co.za). Questions, ideas or a bug? No sign-up, it goes straight to me.
+- **Built with Claude:** designed and directed by Hardus Bouwer; the code was written with Claude Code by Anthropic.
+- **More apps:** Free: Disk Scout, DroidDeck, PhotoMark, ReaderDeck, CodeDeck, ScanDeck, SpeedDeck, Image Preparer, WatchDesk. For businesses: ServiceDeck, Toolify, MailDeck.
+- **Need a custom app?** [E-mail me](mailto:apps@hbit.co.za?subject=I%20need%20a%20custom%20app).
+- **Changelog:** latest Android version 1.2 (December 2026): Select all now turns into Select none, so a second press clears the selection. Version 1.1 added the large file finder and the duplicate checker.
 
-## About page
+## Author
 
-Every version has the same About page (support, other apps, contact, changelog, open-source licences), built from the shared AboutKit project in `../AboutKit`: on the Mac it's **Disk Scout › About Disk Scout**, on Linux **About Disk Scout** in the main menu, on Android the **About** tab and in the web version the **About** button at the top. Disk Scout's changelog and licences are in [`about-page.json`](about-page.json); after changing it, run `python3 -I "../AboutKit/tools/aboutkit.py" sync` from the repo root (Android picks it up when it's built). The licence texts it links are in [`licenses/`](licenses/).
-
-## Changes across versions
-
-Every bug fix, feature and change is logged in [PLATFORM_LOG.md](PLATFORM_LOG.md), in the same commit as the code, so that it reaches every version it applies to. Before working on a version, read its open entries. When you change one version, mark the others `?`, then check each against that version's code: `todo`, ✓ with the commit subject, or `n/a` with the reason. Many changes are unique to one platform, so don't assume either way.
+Hardus Bouwer ([hardbouw](https://github.com/hardbouw)).
